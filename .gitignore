@@ -1,3 +1,24 @@
-# Godot 4+ specific ignores
+# Godot cache and generated Android project
 .godot/
 /android/
+
+# Exported game builds
+/builds/
+
+# .NET build and test output
+[Bb]in/
+[Oo]bj/
+TestResults/
+
+# Local IDE state
+.vs/
+*.csproj.user
+*.sln.DotSettings.user
+*.suo
+.idea/**/workspace.xml
+.vscode/*.local.json
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
