@@ -14,6 +14,8 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 	[Signal]
 	public delegate void ShieldPhaseTriggeredEventHandler(int phaseNumber);
 
+	[Export] public int BossMaxHpOverride { get; set; } = 36;
+
 	public int BossPhase { get; private set; } = 1;
 	public bool IsShielded { get; private set; }
 
@@ -30,7 +32,7 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 	protected override void OnEnemyReady()
 	{
 		// Configure boss-tier stats and larger visual presence
-		MaxHp = 36;
+		MaxHp = Mathf.Max(12, BossMaxHpOverride);
 		CurrentHp = MaxHp;
 		DetectionRange = 540.0f;
 		ChaseSpeed = 235.0f;

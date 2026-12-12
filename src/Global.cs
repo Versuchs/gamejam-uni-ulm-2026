@@ -15,26 +15,29 @@ public partial class Global : Node
     };
 
     private record LevelTime(int Level, double? Time);
-    private record SaveData(int CurrentLevel, int UnlockedLevel, LevelTime[] LevelTimes);
+    private record SaveData(int CurrentLevel, int UnlockedLevel, LevelTime[] LevelTimes, int UnlockedHardLevel = 1);
 
     public static Global Instance { get; private set; }
 
     public int CurrentLevel { get; set; } = 1;
     public int UnlockedLevel { get; set; } = 1;
+    public int UnlockedHardLevel { get; set; } = 1;
+    public bool OpenLevelSelectInHardMode { get; set; } = false;
     public bool HasSaveFile { get; private set; }
 
     public Dictionary<int, double?> LevelTimes { get; set; } = new()
     {
-        { 1, null },
-        { 2, null },
-        { 3, null },
-        { 4, null },
-        { 5, null }
+        { 1, null }, { 2, null }, { 3, null }, { 4, null }, { 5, null },
+        { 6, null }, { 7, null }, { 8, null }, { 9, null }, { 10, null }
     };
 
     public static string GetLevelScenePath(int levelNumber)
     {
-        int clamped = Mathf.Clamp(levelNumber, 1, 5);
+        int clamped = Mathf.Clamp(levelNumber, 1, 10);
+        if (clamped >= 6)
+        {
+            return $"res://scenes/hard_level_{clamped - 5}.tscn";
+        }
         return $"res://scenes/level_{clamped}.tscn";
     }
 
@@ -45,6 +48,11 @@ public partial class Global : Node
         3 => "Sektor 03: Firewall-Festung",
         4 => "Sektor 04: Code-Wolken",
         5 => "Sektor 05: System-Kern (BOSS)",
+        6 => "Sektor X1: Verfluchtes Labyrinth",
+        7 => "Sektor X2: Turm der 1000 Linsen",
+        8 => "Sektor X3: Doppelte Firewall",
+        9 => "Sektor X4: Compiler-Labyrinth",
+        10 => "Sektor X5: OMEGA KERNEL (BOSS)",
         _ => $"Level {levelNumber}"
     };
 
@@ -55,6 +63,11 @@ public partial class Global : Node
         3 => "Firewall-Boss",
         4 => "Programmierer",
         5 => "FINAL BOSS: Admin Cursor",
+        6 => "Sequenz + Lockdown (Slimes/Ritter)",
+        7 => "Zeit-Relais + Upload (Ritter/Lupen)",
+        8 => "Zeit-Kerne + 5-Seg. Overlord FW",
+        9 => "Sequenz + Upload (Programmierer)",
+        10 => "ALL-STAR OMEGA BOSS GAUNTLET",
         _ => ""
     };
 
@@ -68,13 +81,15 @@ public partial class Global : Node
 
     public void ContinueGame()
     {
-        int target = Mathf.Clamp(CurrentLevel, 1, Mathf.Clamp(UnlockedLevel, 1, 5));
+        int target = CurrentLevel >= 6
+            ? Mathf.Clamp(CurrentLevel, 6, 5 + Mathf.Clamp(UnlockedHardLevel, 1, 5))
+            : Mathf.Clamp(CurrentLevel, 1, Mathf.Clamp(UnlockedLevel, 1, 5));
         LoadLevel(target);
     }
 
     public void LoadLevel(int levelNumber)
     {
-        int clamped = Mathf.Clamp(levelNumber, 1, 5);
+        int clamped = Mathf.Clamp(levelNumber, 1, 10);
         CurrentLevel = clamped;
         GetTree().Paused = false;
         GetTree().ChangeSceneToFile(GetLevelScenePath(clamped));
@@ -82,7 +97,7 @@ public partial class Global : Node
 
     public bool CompleteLevel(int levelNumber, double elapsedSeconds)
     {
-        int clamped = Mathf.Clamp(levelNumber, 1, 5);
+        int clamped = Mathf.Clamp(levelNumber, 1, 10);
         bool isNewBest = false;
 
         if (!LevelTimes.TryGetValue(clamped, out double? existing) || existing == null || elapsedSeconds < existing.Value)
@@ -91,7 +106,21 @@ public partial class Global : Node
             isNewBest = true;
         }
 
-        if (clamped < 5)
+        if (clamped >= 6)
+        {
+            int hardIdx = clamped - 5;
+            if (hardIdx < 5)
+            {
+                UnlockedHardLevel = Mathf.Max(UnlockedHardLevel, hardIdx + 1);
+                CurrentLevel = clamped + 1;
+            }
+            else
+            {
+                UnlockedHardLevel = 5;
+                CurrentLevel = 10;
+            }
+        }
+        else if (clamped < 5)
         {
             UnlockedLevel = Mathf.Max(UnlockedLevel, clamped + 1);
             CurrentLevel = clamped + 1;
@@ -115,7 +144,7 @@ public partial class Global : Node
     private string SerializeGame()
     {
         var times = LevelTimes.Select(pair => new LevelTime(pair.Key, pair.Value)).ToArray();
-        return JsonSerializer.Serialize(new SaveData(CurrentLevel, UnlockedLevel, times), JsonOptions);
+        return JsonSerializer.Serialize(new SaveData(CurrentLevel, UnlockedLevel, times, UnlockedHardLevel), JsonOptions);
     }
 
     public bool SaveGame()
@@ -164,6 +193,7 @@ public partial class Global : Node
 
             CurrentLevel = data.CurrentLevel;
             UnlockedLevel = data.UnlockedLevel;
+            UnlockedHardLevel = Mathf.Clamp(data.UnlockedHardLevel <= 0 ? 1 : data.UnlockedHardLevel, 1, 5);
             LevelTimes = times;
             HasSaveFile = true;
             GD.Print($"Spielstand geladen\n{SerializeGame()}");

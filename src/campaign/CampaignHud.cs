@@ -214,43 +214,58 @@ public partial class CampaignHud : CanvasLayer
 
 		GetTree().Paused = true;
 
+		bool isHardMode = levelNumber >= 6;
+		int displayIdx = isHardMode ? (levelNumber - 5) : levelNumber;
+
 		if (isFinalVictory)
 		{
-			_completeTitleLabel.Text = "PATCH NOTES — UPDATE V2.0.0";
-			_completeTitleLabel.AddThemeColorOverride("font_color", new Color(0.50f, 1.0f, 0.78f, 1.0f));
+			_completeTitleLabel.Text = isHardMode ? "PATCH NOTES — V3.0.0 (HARD MODE)" : "PATCH NOTES — UPDATE V2.0.0";
+			_completeTitleLabel.AddThemeColorOverride("font_color", isHardMode
+				? new Color(1.0f, 0.78f, 0.35f, 1.0f)
+				: new Color(0.50f, 1.0f, 0.78f, 1.0f));
 
 			double total = 0.0;
 			var timeLines = new List<string>();
 			var global = Global.Instance;
-			for (int i = 1; i <= 5; i++)
+			int startId = isHardMode ? 6 : 1;
+			string prefix = isHardMode ? "X" : "L";
+			for (int i = 0; i < 5; i++)
 			{
-				double? t = global != null && global.LevelTimes.TryGetValue(i, out double? val) ? val : null;
+				int id = startId + i;
+				double? t = global != null && global.LevelTimes.TryGetValue(id, out double? val) ? val : null;
 				if (t.HasValue)
 				{
 					total += t.Value;
-					timeLines.Add($"L{i}: {t.Value:F1}s");
+					timeLines.Add($"{prefix}{i + 1}: {t.Value:F1}s");
 				}
 				else
 				{
-					timeLines.Add($"L{i}: —");
+					timeLines.Add($"{prefix}{i + 1}: —");
 				}
 			}
 
-			_completeBodyLabel.Text =
-				"Status: UPDATE V1.0.1 ABGEBROCHEN!\n" +
-				"Features:\n" +
-				" - Glitch wurde als offizielles FEATURE anerkannt!\n" +
-				"Bugfixes:\n" +
-				" - Admin Cursor, Firewall & Devs ausgetrickst.\n\n" +
-				$"{string.Join(" | ", timeLines)}\n" +
-				$"Gesamtzeit: {total:F1} s";
+			_completeBodyLabel.Text = isHardMode
+				? "Status: OMEGA KERNEL GEKNACKT — ROOT-ZUGRIFF!\n" +
+				  "Features:\n" +
+				  " - Glitch kontrolliert jetzt alle 5 Hard-Mode-Sektoren!\n\n" +
+				  $"{string.Join(" | ", timeLines)}\n" +
+				  $"Hard-Mode Gesamtzeit: {total:F1} s"
+				: "Status: UPDATE V1.0.1 ABGEBROCHEN!\n" +
+				  "Features:\n" +
+				  " - Glitch wurde als offizielles FEATURE anerkannt!\n" +
+				  "Bugfixes:\n" +
+				  " - Admin Cursor, Firewall & Devs ausgetrickst.\n\n" +
+				  $"{string.Join(" | ", timeLines)}\n" +
+				  $"Gesamtzeit: {total:F1} s";
 
-			_completeNextBtn.Text = "Nochmal ab Level 1";
+			_completeNextBtn.Text = isHardMode ? "Nochmal ab X1" : "Nochmal ab Level 1";
 		}
 		else
 		{
-			_completeTitleLabel.Text = $"SEKTOR 0{levelNumber} GEKNACKT!";
-			_completeTitleLabel.AddThemeColorOverride("font_color", new Color(0.85f, 0.65f, 1.0f, 1.0f));
+			_completeTitleLabel.Text = isHardMode ? $"HARD SEKTOR X{displayIdx} GEKNACKT!" : $"SEKTOR 0{displayIdx} GEKNACKT!";
+			_completeTitleLabel.AddThemeColorOverride("font_color", isHardMode
+				? new Color(1.0f, 0.68f, 0.35f, 1.0f)
+				: new Color(0.85f, 0.65f, 1.0f, 1.0f));
 
 			string bestStr = bestTime.HasValue ? $"{bestTime.Value:F2} s" : $"{clearTime:F2} s";
 			string badge = isNewBest ? " (NEUER REKORD!)" : "";
@@ -259,7 +274,7 @@ public partial class CampaignHud : CanvasLayer
 				$"Zeit: {clearTime:F2} s{badge}\n" +
 				$"Bestzeit: {bestStr}";
 
-			_completeNextBtn.Text = $"Weiter -> Level {levelNumber + 1}";
+			_completeNextBtn.Text = isHardMode ? $"Weiter -> Sektor X{displayIdx + 1}" : $"Weiter -> Level {displayIdx + 1}";
 		}
 
 		_completeOverlay.Visible = true;

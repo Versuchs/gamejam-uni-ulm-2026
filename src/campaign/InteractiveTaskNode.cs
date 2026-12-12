@@ -32,6 +32,8 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 
 	public bool IsCompleted { get; private set; }
 	public int CurrentHp { get; private set; }
+	public System.Func<bool> CanActivateCheck { get; set; }
+	public string LockedHintText { get; set; } = "GESPERRT!";
 
 	private Label _promptLabel;
 	private PackedScene _hitEffectScene;
@@ -39,10 +41,19 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 	private float _hackProgress;
 	private bool _isAutoHacking;
 	private float _hitFlashTimer;
+	private float _lockedShakeTimer;
 	private Vector2 _basePosition;
 	private bool _playerNearby;
+	private bool _keepAliveAfterComplete;
 
-	public void Configure(TaskMode mode, string taskKey, string promptText, string completedText, int hp = 3, float hackDuration = 0.85f)
+	public void Configure(
+		TaskMode mode,
+		string taskKey,
+		string promptText,
+		string completedText,
+		int hp = 3,
+		float hackDuration = 0.85f,
+		bool keepAliveAfterComplete = false)
 	{
 		Mode = mode;
 		TaskKey = taskKey;
@@ -50,6 +61,31 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		CompletedText = completedText;
 		TargetHp = hp;
 		HackDuration = hackDuration;
+		_keepAliveAfterComplete = keepAliveAfterComplete;
+	}
+
+	/// <summary>
+	/// Resets this node back to incomplete (used by Timed Relay Chains when time runs out!).
+	/// </summary>
+	public void ResetTask()
+	{
+		IsCompleted = false;
+		CurrentHp = Mathf.Max(1, TargetHp);
+		_hackProgress = 0.0f;
+		_isAutoHacking = false;
+		Modulate = Colors.White;
+		Visible = true;
+		if (Mode == TaskMode.ShootTarget)
+		{
+			SetDeferred(CollisionObject2D.PropertyName.CollisionLayer, 4u);
+		}
+		if (_promptLabel != null)
+		{
+			_promptLabel.Text = PromptText;
+			_promptLabel.Visible = true;
+			_promptLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.94f, 0.62f, 1.0f));
+		}
+		QueueRedraw();
 	}
 
 	public override void _Ready()
@@ -105,6 +141,12 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 			return;
 		}
 
+		if (CanActivateCheck != null && !CanActivateCheck())
+		{
+			_lockedShakeTimer = 0.45f;
+			return;
+		}
+
 		CurrentHp = Mathf.Max(0, CurrentHp - amount);
 		_hitFlashTimer = 0.16f;
 		SpawnBurst(new Color(0.75f, 0.42f, 1.0f, 1.0f), 0.95f);
@@ -123,6 +165,10 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		if (_hitFlashTimer > 0.0f)
 		{
 			_hitFlashTimer = Mathf.Max(0.0f, _hitFlashTimer - dt);
+		}
+		if (_lockedShakeTimer > 0.0f)
+		{
+			_lockedShakeTimer = Mathf.Max(0.0f, _lockedShakeTimer - dt);
 		}
 
 		if (IsCompleted)
@@ -166,17 +212,24 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 
 	private void UpdateTerminal(float dt)
 	{
+		bool isAllowed = CanActivateCheck == null || CanActivateCheck();
 		bool keyPressed = Input.IsPhysicalKeyPressed(Key.E) || Input.IsPhysicalKeyPressed(Key.F);
 		if (_playerNearby && keyPressed)
 		{
-			_isAutoHacking = true;
+			if (isAllowed)
+			{
+				_isAutoHacking = true;
+			}
+			else
+			{
+				_lockedShakeTimer = 0.65f;
+			}
 		}
 
 		if (_isAutoHacking)
 		{
-			if (!_playerNearby)
+			if (!_playerNearby || !isAllowed)
 			{
-				// Pause progress if player jumps far away, resume smoothly when returning
 				_isAutoHacking = false;
 			}
 			else
@@ -194,11 +247,21 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		if (_promptLabel != null)
 		{
 			_promptLabel.Visible = true;
-			if (_isAutoHacking)
+			if (_lockedShakeTimer > 0.0f)
+			{
+				_promptLabel.Text = LockedHintText;
+				_promptLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.36f, 0.42f, 1.0f));
+			}
+			else if (_isAutoHacking)
 			{
 				int pct = Mathf.RoundToInt(_hackProgress * 100.0f);
 				_promptLabel.Text = $"HACKE... {pct}%";
 				_promptLabel.AddThemeColorOverride("font_color", new Color(0.45f, 1.0f, 0.72f, 1.0f));
+			}
+			else if (!isAllowed)
+			{
+				_promptLabel.Text = LockedHintText;
+				_promptLabel.AddThemeColorOverride("font_color", new Color(0.86f, 0.48f, 0.52f, 0.85f));
 			}
 			else if (_playerNearby)
 			{
@@ -250,13 +313,13 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		if (_promptLabel != null)
 		{
 			_promptLabel.Text = CompletedText;
-			_promptLabel.Visible = Mode == TaskMode.InteractTerminal;
+			_promptLabel.Visible = Mode == TaskMode.InteractTerminal || _keepAliveAfterComplete;
 			_promptLabel.AddThemeColorOverride("font_color", new Color(0.45f, 1.0f, 0.68f, 1.0f));
 		}
 
 		EmitSignal(SignalName.TaskCompleted, this, TaskKey);
 
-		if (Mode == TaskMode.CollectOrb || Mode == TaskMode.ShootTarget)
+		if (!_keepAliveAfterComplete && (Mode == TaskMode.CollectOrb || Mode == TaskMode.ShootTarget))
 		{
 			// Brief celebration vanish for crystals & shards
 			var tween = CreateTween();

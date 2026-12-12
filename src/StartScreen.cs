@@ -14,8 +14,8 @@ public partial class StartScreen : Control
 			continueBtn.Disabled = !canContinue;
 			if (canContinue)
 			{
-				int lvl = Mathf.Clamp(game.CurrentLevel, 1, 5);
-				continueBtn.Text = $"Continue (Lvl {lvl})";
+				int lvl = Mathf.Clamp(game.CurrentLevel, 1, 10);
+				continueBtn.Text = lvl >= 6 ? $"Continue (Hard X{lvl - 5})" : $"Continue (Lvl {lvl})";
 			}
 		}
 	}
@@ -46,6 +46,19 @@ public partial class StartScreen : Control
 
 	private void _on_level_select_pressed()
 	{
+		if (Global.Instance != null)
+		{
+			Global.Instance.OpenLevelSelectInHardMode = false;
+		}
+		GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
+	}
+
+	private void _on_hard_mode_pressed()
+	{
+		if (Global.Instance != null)
+		{
+			Global.Instance.OpenLevelSelectInHardMode = true;
+		}
 		GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
 	}
 
