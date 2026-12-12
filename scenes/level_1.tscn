@@ -1,28 +1,40 @@
 [gd_scene format=4 uid="uid://cwanpklpiy71p"]
 
-[ext_resource type="Texture2D" uid="uid://qetki7f8cwyu" path="res://assets/terrain/BackgroundSky.jpeg" id="1_4nkto"]
 [ext_resource type="Texture2D" uid="uid://cikjsu6jd3amc" path="res://assets/terrain/BugTiles.png" id="1_014kd"]
 [ext_resource type="Texture2D" uid="uid://b6lat4q68cu0k" path="res://assets/terrain/BugTilesDirt.png" id="2_bswci"]
 [ext_resource type="Texture2D" uid="uid://dr8svljs5bylk" path="res://assets/terrain/BugWater.png" id="3_rus8k"]
 [ext_resource type="Texture2D" uid="uid://s1yj8i1txech" path="res://assets/terrain/BugWaterPlain.png" id="4_5xbjy"]
 [ext_resource type="Texture2D" uid="uid://xvghun1jiepp" path="res://assets/terrain/BugGrass.png" id="6_fcfvj"]
 [ext_resource type="Texture2D" uid="uid://cpog21pxwtotu" path="res://assets/terrain/BugTree.png" id="7_pa8r4"]
+[ext_resource type="PackedScene" uid="uid://eh88m0uigqat" path="res://scenes/player/Player.tscn" id="7_pa8r4"]
+[ext_resource type="PackedScene" path="res://scenes/environment/NightSkyBackground.tscn" id="8_nightsky"]
+[ext_resource type="PackedScene" path="res://scenes/environment/LightSource.tscn" id="9_light"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_014kd"]
 texture = ExtResource("1_014kd")
 0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 3:0/0 = 0
+3:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 4:0/0 = 0
+4:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_rus8k"]
 texture = ExtResource("2_bswci")
 0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 3:0/0 = 0
+3:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 4:0/0 = 0
+4:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_5xbjy"]
 texture = ExtResource("3_rus8k")
@@ -51,6 +63,7 @@ texture = ExtResource("4_5xbjy")
 4:0/0 = 0
 
 [sub_resource type="TileSet" id="TileSet_d0qe5"]
+physics_layer_0/collision_layer = 1
 sources/0 = SubResource("TileSetAtlasSource_014kd")
 sources/1 = SubResource("TileSetAtlasSource_rus8k")
 sources/2 = SubResource("TileSetAtlasSource_5xbjy")
@@ -172,12 +185,7 @@ sources/1 = SubResource("TileSetAtlasSource_pa8r4")
 
 [node name="Level1" type="Node2D" unique_id=189747300]
 
-[node name="Background" type="TextureRect" parent="." unique_id=1734287399]
-offset_left = -139.0
-offset_top = -756.0
-offset_right = 1572.0
-offset_bottom = 203.0
-texture = ExtResource("1_4nkto")
+[node name="NightSkyBackground" parent="." unique_id=1717401982 instance=ExtResource("8_nightsky")]
 
 [node name="TerrainLayer" type="TileMapLayer" parent="." unique_id=1688126570]
 texture_filter = 1
@@ -191,3 +199,12 @@ tile_set = SubResource("TileSet_tf10s")
 [node name="WaterLayer" type="TileMapLayer" parent="." unique_id=177153766]
 tile_map_data = PackedByteArray("AAApAP//AAAAAAAAAAAqAP//AAAAAAAAAAArAP//AAAAAAAAAAAsAP//AAAAAAAAAAAuAP//AAAAAAAAAAAtAP//AAAAAAAAAAAqAAAAAAAAAAIAAAArAAAAAAAAAAEAAAAsAAAAAAAAAAEAAAAtAAAAAAAAAAIAAAArAAEAAAAAAAIAAAAsAAEAAAAAAAIAAACWAP//AAAAAAAAAACXAP//AAAAAAAAAACYAP//AAAAAAAAAACZAP//AAAAAAAAAACaAP//AAAAAAAAAACbAP//AAAAAAAAAACcAP//AAAAAAAAAACdAP//AAAAAAAAAACeAP//AAAAAAAAAACfAP//AAAAAAAAAACgAP//AAAAAAAAAAChAP//AAAAAAAAAACiAP//AAAAAAAAAACjAP//AAAAAAAAAACkAP//AAAAAAAAAAClAP//AAAAAAAAAACmAP//AAAAAAAAAACnAP//AAAAAAAAAACWAAAAAAAAAAEAAACXAAAAAAAAAAEAAACYAAAAAAAAAAEAAACZAAAAAAAAAAEAAACaAAAAAAAAAAEAAACbAAAAAAAAAAEAAACcAAAAAAAAAAEAAACdAAAAAAAAAAEAAACeAAAAAAAAAAEAAACfAAAAAAAAAAEAAACgAAAAAAAAAAEAAAChAAAAAAAAAAEAAACiAAAAAAAAAAEAAACjAAAAAAAAAAEAAACkAAAAAAAAAAEAAAClAAAAAAAAAAEAAACZAAEAAQAAAAAAAACaAAEAAQAAAAAAAACbAAEAAQAAAAAAAACcAAEAAQAAAAAAAACdAAEAAQAAAAAAAACeAAEAAQAAAAAAAACfAAEAAQAAAAAAAACgAAEAAQAAAAAAAAChAAEAAQAAAAAAAACiAAEAAQAAAAAAAACjAAEAAQAAAAAAAACkAAEAAQAAAAAAAACZAAQAAAAAAAIAAACaAAQAAAAAAAIAAACbAAQAAAAAAAIAAACcAAQAAAAAAAIAAACdAAQAAAAAAAIAAACeAAQAAAAAAAIAAACfAAQAAAAAAAIAAACgAAQAAAAAAAIAAAChAAQAAAAAAAIAAACjAAMAAAAAAAIAAACkAAIAAAAAAAIAAAClAAEAAAAAAAIAAACmAAAAAAAAAAIAAACYAAMAAAAAAAIAAACXAAIAAAAAAAIAAACWAAEAAAAAAAIAAACXAAEAAQAAAAAAAACYAAEAAQAAAAAAAACYAAIAAQAAAAAAAACZAAIAAQAAAAAAAACaAAIAAQAAAAAAAACbAAIAAQAAAAAAAACcAAIAAQAAAAAAAACdAAIAAQAAAAAAAACeAAIAAQAAAAAAAACfAAIAAQAAAAAAAACgAAIAAQAAAAAAAAChAAIAAQAAAAAAAACiAAIAAQAAAAAAAACjAAIAAQAAAAAAAACZAAMAAQAAAAAAAACaAAMAAQAAAAAAAACbAAMAAQAAAAAAAACcAAMAAQAAAAAAAACdAAMAAQAAAAAAAACeAAMAAQAAAAAAAACfAAMAAQAAAAAAAACgAAMAAQAAAAAAAAChAAMAAQAAAAAAAACiAAMAAAAAAAIAAAA=")
 tile_set = SubResource("TileSet_w2gx5")
+
+[node name="LightSource" parent="." unique_id=186515596 instance=ExtResource("9_light")]
+position = Vector2(184, -64)
+
+[node name="LightSource2" parent="." unique_id=1234888679 instance=ExtResource("9_light")]
+position = Vector2(184, -64)
+
+[node name="CharacterBody2D" parent="." unique_id=246332563 instance=ExtResource("7_pa8r4")]
+position = Vector2(115, -74)

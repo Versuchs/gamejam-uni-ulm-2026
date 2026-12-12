@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://ctpyhr775j6ty"]
+
+[ext_resource type="Script" uid="uid://clhv0o5mh7uy8" path="res://src/enemies/EnemieMovement.cs" id="1_th2dh"]
+[ext_resource type="Texture2D" uid="uid://ih7wp7xj1jem" path="res://assets/enemies/magnifying glass/magnifying glass.png" id="2_aken2"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_6nail"]
+size = Vector2(7, 1)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_sa0ea"]
+size = Vector2(14, 14)
+
+[node name="MagnifyingGlass" type="CharacterBody2D" unique_id=285246363]
+script = ExtResource("1_th2dh")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=987612178]
+texture = ExtResource("2_aken2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=532519495]
+position = Vector2(-1.5, 10.5)
+shape = SubResource("RectangleShape2D_6nail")
+
+[node name="Area2D" type="Area2D" parent="." unique_id=1484054685]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1194461760]
+position = Vector2(-1, -1)
+shape = SubResource("RectangleShape2D_sa0ea")
+
+[node name="leftay" type="RayCast2D" parent="." unique_id=653011728]
+position = Vector2(-9, 10)
+target_position = Vector2(0, 5)
+
+[node name="leftwallay" type="RayCast2D" parent="." unique_id=726450934]
+position = Vector2(-9, 0)
+target_position = Vector2(-2, 0)
+
+[node name="rightwallay" type="RayCast2D" parent="." unique_id=1982874034]
+position = Vector2(7, 0)
+target_position = Vector2(2, 0)
+
+[node name="rightay" type="RayCast2D" parent="." unique_id=2136164453]
+position = Vector2(7, 10)
+target_position = Vector2(0, 5)
+
+[connection signal="body_entered" from="Area2D" to="." method="OnArea2DBodyEntered"]
