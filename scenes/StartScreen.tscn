@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bdu50owjfsqdj" path="res://src/StartScreen.cs" id="1_4vrcr"]
 [ext_resource type="Theme" uid="uid://ctx23olbe5d23" path="res://assets/theme/main_theme.tres" id="2_pswtb"]
+[ext_resource type="AudioStream" uid="uid://bvg6o5lnd8465" path="res://assets/audio/StartScreen.mp3" id="3_a0vbq"]
 
 [node name="StartScreen" type="Control" unique_id=1683799007]
 layout_mode = 3
@@ -56,6 +57,11 @@ text = "Settings"
 [node name="Quit" type="Button" parent="VBoxContainer" unique_id=330664466]
 layout_mode = 2
 text = "Quit"
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1300878121]
+stream = ExtResource("3_a0vbq")
+volume_db = -12.636
+autoplay = true
 
 [connection signal="pressed" from="VBoxContainer/New Game" to="." method="_on_new_game_pressed"]
 [connection signal="pressed" from="VBoxContainer/Settings" to="." method="_on_settings_pressed"]
