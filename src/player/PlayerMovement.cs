@@ -1,7 +1,8 @@
 using Godot;
 
-public partial class PlayerMovement : CharacterBody2D
+public partial class PlayerMovement : CharacterBody2D, IDamageable
 {
+	public bool InputEnabled { get; set; } = true;
 	[ExportGroup("Horizontal Movement")]
 	[Export] public float TargetSpeed { get; set; } = 165.0f;
 	[Export] public float GroundAcceleration { get; set; } = 950.0f;
@@ -24,21 +25,53 @@ public partial class PlayerMovement : CharacterBody2D
 	private float _gravity;
 	private float _coyoteTimer;
 	private float _jumpBufferTimer;
+	private float _knockbackLockTimer;
 	private bool _wasOnFloor;
 
 	private AnimatedSprite2D _sprite;
+	private PlayerHealth _health;
 
 	public override void _Ready()
 	{
 		_gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
 		_sprite = GetNode<AnimatedSprite2D>("Animation");
+		_health = GetNodeOrNull<PlayerHealth>("PlayerHealth");
+	}
+
+	public void TakeDamage(int amount)
+	{
+		_health?.TakeDamage(amount);
+	}
+
+	public void TakeDamage(int amount, Vector2 hitDirection)
+	{
+		_health?.TakeDamage(amount, hitDirection);
+	}
+
+	public void ApplyKnockback(Vector2 impulse, float controlLockDuration = 0.18f)
+	{
+		Velocity = impulse;
+		_knockbackLockTimer = Mathf.Max(_knockbackLockTimer, controlLockDuration);
+		_jumpBufferTimer = 0.0f;
+		_coyoteTimer = 0.0f;
 	}
 
 	public override void _PhysicsProcess(double delta)
 	{
+		if (!InputEnabled)
+		{
+			return;
+		}
+
 		float dt = (float)delta;
 		Vector2 velocity = Velocity;
 		bool onFloor = IsOnFloor();
+
+		if (_knockbackLockTimer > 0.0f)
+		{
+			_knockbackLockTimer = Mathf.Max(0.0f, _knockbackLockTimer - dt);
+		}
+		bool inKnockback = _knockbackLockTimer > 0.0f;
 
 		// Coyote time & jump buffer
 		if (onFloor)
@@ -55,7 +88,7 @@ public partial class PlayerMovement : CharacterBody2D
 			_coyoteTimer = Mathf.Max(0.0f, _coyoteTimer - dt);
 		}
 
-		if (Input.IsActionJustPressed("jump"))
+		if (!inKnockback && Input.IsActionJustPressed("jump"))
 		{
 			_jumpBufferTimer = JumpBufferTime;
 		}
@@ -101,7 +134,7 @@ public partial class PlayerMovement : CharacterBody2D
 		}
 
 		// Smooth horizontal movement (distinct ground & air feel)
-		float inputDir = Input.GetAxis("left", "right");
+		float inputDir = inKnockback ? 0.0f : Input.GetAxis("left", "right");
 		if (inputDir != 0.0f)
 		{
 			bool isTurning = !Mathf.IsZeroApprox(velocity.X) && Mathf.Sign(velocity.X) != Mathf.Sign(inputDir);
@@ -119,7 +152,9 @@ public partial class PlayerMovement : CharacterBody2D
 		}
 		else
 		{
-			float decel = onFloor ? GroundDeceleration : AirDeceleration;
+			float decel = inKnockback
+				? AirDeceleration * 0.6f
+				: (onFloor ? GroundDeceleration : AirDeceleration);
 			velocity.X = Mathf.MoveToward(velocity.X, 0.0f, decel * dt);
 		}
 

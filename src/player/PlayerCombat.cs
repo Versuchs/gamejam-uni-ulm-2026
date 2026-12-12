@@ -47,7 +47,8 @@ public partial class PlayerCombat : Node2D
 	private float _mouthFlashRemaining;
 
 	public float CooldownRemaining => _cooldownRemaining;
-	public bool CanAttack => _cooldownRemaining <= 0.0f;
+	public bool CanAttack => CombatEnabled && _cooldownRemaining <= 0.0f;
+	public bool CombatEnabled { get; set; } = true;
 	public Vector2 LastAimDirection { get; private set; } = Vector2.Right;
 
 	public override void _Ready()
@@ -67,7 +68,7 @@ public partial class PlayerCombat : Node2D
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
-		if (!EnableModeToggleKey)
+		if (!CombatEnabled || !EnableModeToggleKey)
 		{
 			return;
 		}
@@ -88,6 +89,11 @@ public partial class PlayerCombat : Node2D
 		}
 
 		UpdateVisualFeedback(dt);
+
+		if (!CombatEnabled)
+		{
+			return;
+		}
 
 		Vector2 aimDirection = GetAimDirection();
 		if (aimDirection != Vector2.Zero && CanAttack)
