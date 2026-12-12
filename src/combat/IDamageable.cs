@@ -5,6 +5,11 @@ public interface IDamageable
 	void TakeDamage(int amount, Vector2 hitDirection);
 }
 
+public interface IPositionalDamageable : IDamageable
+{
+	void TakeDamageAt(int amount, Vector2 hitDirection, Vector2 hitWorldPos);
+}
+
 public static class DamageHelper
 {
 	public static Node FindDamageableTarget(Node node)
@@ -55,6 +60,23 @@ public static class DamageHelper
 		}
 
 		return TryInvokeDamageMethod(target, "take_damage", damage, hitDirection);
+	}
+
+	public static bool TryApplyDamageAt(Node candidate, int damage, Vector2 hitDirection, Vector2 hitWorldPos)
+	{
+		Node target = FindDamageableTarget(candidate);
+		if (target == null)
+		{
+			return false;
+		}
+
+		if (target is IPositionalDamageable positional)
+		{
+			positional.TakeDamageAt(damage, hitDirection, hitWorldPos);
+			return true;
+		}
+
+		return TryApplyDamage(candidate, damage, hitDirection);
 	}
 
 	private static bool TryInvokeDamageMethod(Node target, string methodName, int damage, Vector2 hitDirection)

@@ -133,7 +133,7 @@ public partial class Projectile : Area2D
 	private void HandleImpact(Node target)
 	{
 		_hasHit = true;
-		DamageHelper.TryApplyDamage(target, Damage, _direction);
+		DamageHelper.TryApplyDamageAt(target, Damage, _direction, GlobalPosition);
 		SpawnHitEffect(1.0f);
 		EmitSignal(SignalName.ProjectileHit, target, GlobalPosition, _direction);
 		QueueFree();

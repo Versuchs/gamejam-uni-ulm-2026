@@ -2,7 +2,7 @@ using Godot;
 using System.Collections.Generic;
 
 [Tool]
-public partial class FirewallEnemy : EnemyBase
+public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 {
 	public override EnemyType EnemyKind => EnemyType.Firewall;
 
@@ -81,7 +81,7 @@ public partial class FirewallEnemy : EnemyBase
 
 	private readonly List<Sprite2D> _segmentSprites = new();
 	private readonly List<MiniFirewallTurret> _activeMiniFirewalls = new();
-	private readonly Queue<(float delay, float dirX, float speed)> _pendingWalls = new();
+	private readonly Queue<(float delay, float dirX, float speed, bool isHigh)> _pendingWalls = new();
 	private readonly Queue<(float delay, float targetX)> _pendingMeteors = new();
 
 	private bool _bossActivated;
@@ -95,6 +95,11 @@ public partial class FirewallEnemy : EnemyBase
 	private float _animTime;
 	private int _salvoIndex;
 	private int _minisDeployedThisStage;
+	private int _openPortSegment;
+	private float _portRotateTimer = 5.5f;
+	private Label _statusPopupLabel;
+	private float _statusPopupTimer;
+	private Font _uiFont;
 
 	public override void _Ready()
 	{
@@ -138,11 +143,91 @@ public partial class FirewallEnemy : EnemyBase
 		}
 
 		FlameWallScene ??= GD.Load<PackedScene>("res://scenes/enemies/FlameWallWave.tscn");
+		_uiFont = GD.Load<Font>("res://assets/fonts/PeaberryDoublespace.ttf") ?? ThemeDB.FallbackFont;
+		_openPortSegment = Mathf.Clamp(ActiveSegments - 1, 0, Mathf.Max(0, ActiveSegments - 1));
+		_portRotateTimer = 5.5f;
+
+		// Floating popup label for "PORT 80 CRIT! x2" & "BACKFIRE! -4"
+		_statusPopupLabel = new Label
+		{
+			Visible = false,
+			Position = new Vector2(-46.0f, -96.0f),
+			Size = new Vector2(92.0f, 12.0f),
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		if (_uiFont != null)
+		{
+			_statusPopupLabel.AddThemeFontOverride("font", _uiFont);
+		}
+		_statusPopupLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.03f, 0.10f, 1.0f));
+		_statusPopupLabel.AddThemeConstantOverride("outline_size", 2);
+		_statusPopupLabel.AddThemeFontSizeOverride("font_size", 5);
+		AddChild(_statusPopupLabel);
+
 		RebuildSegmentVisuals(ActiveSegments);
 		UpdateCollisionHeight();
 		UpdateBossHud();
 
 		_attackTimer = 0.85f;
+	}
+
+	public void TakeDamageAt(int amount, Vector2 hitDirection, Vector2 hitWorldPos)
+	{
+		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
+		{
+			return;
+		}
+
+		int finalAmount = amount;
+		if (IsHitOnOpenPort(hitWorldPos))
+		{
+			finalAmount = amount * 2;
+			ShowStatusPopup("PORT 80 CRIT! x2", new Color(0.45f, 0.96f, 1.0f, 1.0f), 0.72f);
+		}
+
+		TakeDamage(finalAmount, hitDirection);
+	}
+
+	public void ReceiveBackfireDamage(int bonusDamage)
+	{
+		if (Engine.IsEditorHint() || bonusDamage <= 0 || CurrentHp <= 0)
+		{
+			return;
+		}
+
+		_rumbleTimer = 0.36f;
+		ShowStatusPopup($"BACKFIRE! -{bonusDamage}", new Color(1.0f, 0.86f, 0.30f, 1.0f), 0.95f);
+		SpawnSegmentBreakBurst(GlobalPosition + new Vector2(0.0f, -ActiveSegments * _segmentHeight * 0.5f));
+		TakeDamage(bonusDamage, Vector2.Up);
+	}
+
+	private bool IsHitOnOpenPort(Vector2 hitWorldPos)
+	{
+		if (ActiveSegments <= 0)
+		{
+			return false;
+		}
+
+		int seg = Mathf.Clamp(_openPortSegment, 0, ActiveSegments - 1);
+		float segBottomY = GlobalPosition.Y - seg * _segmentHeight;
+		float segTopY = segBottomY - _segmentHeight;
+		return hitWorldPos.Y >= segTopY - 5.0f && hitWorldPos.Y <= segBottomY + 5.0f;
+	}
+
+	private void ShowStatusPopup(string text, Color color, float duration)
+	{
+		if (_statusPopupLabel == null)
+		{
+			return;
+		}
+
+		float topY = -(ActiveSegments * _segmentHeight) - 18.0f;
+		_statusPopupLabel.Text = text;
+		_statusPopupLabel.AddThemeColorOverride("font_color", color);
+		_statusPopupLabel.Position = new Vector2(-46.0f, topY);
+		_statusPopupLabel.Modulate = Colors.White;
+		_statusPopupLabel.Visible = true;
+		_statusPopupTimer = duration;
 	}
 
 	public override void TakeDamage(int amount, Vector2 hitDirection)
@@ -174,6 +259,8 @@ public partial class FirewallEnemy : EnemyBase
 
 				ActiveSegments = newSegments;
 				_minisDeployedThisStage = 0;
+				_openPortSegment = Mathf.Clamp(_openPortSegment, 0, Mathf.Max(0, ActiveSegments - 1));
+				_portRotateTimer = 4.2f;
 				_rumbleTimer = 0.32f;
 				RebuildSegmentVisuals(ActiveSegments);
 				// Defer physics shape resize & mini-turret spawn so they never run during Area2D query flush!
@@ -214,6 +301,26 @@ public partial class FirewallEnemy : EnemyBase
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		_animTime += dt;
+
+		// Periodically rotate the glowing PORT 80 weakspot segment among active segments!
+		if (ActiveSegments > 1)
+		{
+			_portRotateTimer -= dt;
+			if (_portRotateTimer <= 0.0f)
+			{
+				_portRotateTimer = 5.5f;
+				int next = (int)(GD.Randi() % ActiveSegments);
+				if (next == _openPortSegment)
+				{
+					next = (_openPortSegment + 1) % ActiveSegments;
+				}
+				_openPortSegment = next;
+			}
+		}
+		else
+		{
+			_openPortSegment = 0;
+		}
 
 		Vector2 vel = Velocity;
 		if (!IsOnFloor())
@@ -309,6 +416,21 @@ public partial class FirewallEnemy : EnemyBase
 		{
 			_rumbleTimer = Mathf.Max(0.0f, _rumbleTimer - dt);
 		}
+		if (_statusPopupTimer > 0.0f)
+		{
+			_statusPopupTimer = Mathf.Max(0.0f, _statusPopupTimer - dt);
+			if (_statusPopupLabel != null)
+			{
+				_statusPopupLabel.Position += new Vector2(0.0f, -12.0f * dt);
+				Color m = _statusPopupLabel.Modulate;
+				m.A = Mathf.Clamp(_statusPopupTimer / 0.35f, 0.0f, 1.0f);
+				_statusPopupLabel.Modulate = m;
+				if (_statusPopupTimer <= 0.0f)
+				{
+					_statusPopupLabel.Visible = false;
+				}
+			}
+		}
 
 		if (_segmentStack != null)
 		{
@@ -339,7 +461,15 @@ public partial class FirewallEnemy : EnemyBase
 		{
 			if (GodotObject.IsInstanceValid(_segmentSprites[i]))
 			{
-				_segmentSprites[i].Modulate = segMod;
+				if (HitFlashTimer <= 0.0f && i == _openPortSegment)
+				{
+					float portPulse = 0.5f + 0.5f * Mathf.Sin(_animTime * 10.0f);
+					_segmentSprites[i].Modulate = new Color(0.75f + portPulse * 0.45f, 1.35f + portPulse * 0.30f, 1.55f, 1.0f);
+				}
+				else
+				{
+					_segmentSprites[i].Modulate = segMod;
+				}
 			}
 		}
 
@@ -358,7 +488,7 @@ public partial class FirewallEnemy : EnemyBase
 		if (items[0].delay <= 0.0f)
 		{
 			_pendingWalls.Dequeue();
-			SpawnFlameWall(items[0].dirX, items[0].speed);
+			SpawnFlameWall(items[0].dirX, items[0].speed, items[0].isHigh);
 		}
 		else
 		{
@@ -405,11 +535,13 @@ public partial class FirewallEnemy : EnemyBase
 		{
 			float wallSpeed = speed + (i % 2 == 1 ? 14.0f : 0.0f);
 			float delay = i == 0 ? 0.0f : spacing;
-			_pendingWalls.Enqueue((delay, dirX, wallSpeed));
+			// Mix walk-under High Floating Barriers (cyan-violet) with jump-over Low Ground Waves!
+			bool isHigh = i > 0 && (i % 2 == 1) && GD.Randf() < 0.65f;
+			_pendingWalls.Enqueue((delay, dirX, wallSpeed, isHigh));
 
 			if (_salvoIndex % 2 == 0 && i == 0)
 			{
-				SpawnFlameWall(-dirX, speed * 0.95f);
+				SpawnFlameWall(-dirX, speed * 0.95f, isHighBarrier: false);
 			}
 		}
 	}
@@ -584,11 +716,40 @@ public partial class FirewallEnemy : EnemyBase
 
 			var turret = new MiniFirewallTurret();
 			turret.Initialize(shootDirX, tex, IsOverheated);
+			turret.DestroyedByPlayer += OnMiniFirewallDestroyedByPlayer;
 			worldParent.AddChild(turret);
 			turret.GlobalPosition = new Vector2(chosenX, groundY);
 			_activeMiniFirewalls.Add(turret);
 			_minisDeployedThisStage++;
 		}
+	}
+
+	private void OnMiniFirewallDestroyedByPlayer(Vector2 turretWorldPos)
+	{
+		if (CurrentHp <= 0 || IsQueuedForDeletion())
+		{
+			return;
+		}
+
+		CallDeferred(nameof(SpawnBackfireOrbDeferred), turretWorldPos);
+	}
+
+	private void SpawnBackfireOrbDeferred(Vector2 turretWorldPos)
+	{
+		if (CurrentHp <= 0 || IsQueuedForDeletion() || !IsInsideTree())
+		{
+			return;
+		}
+
+		Node worldParent = GetParent() ?? GetTree().Root;
+		if (worldParent == null)
+		{
+			return;
+		}
+
+		var orb = new FirewallBackfireOrb();
+		orb.Initialize(this, turretWorldPos, bonusDamage: 4);
+		worldParent.AddChild(orb);
 	}
 
 	private float ResolveGroundY(float x)
@@ -647,7 +808,7 @@ public partial class FirewallEnemy : EnemyBase
 		return GlobalPosition.Y;
 	}
 
-	private void SpawnFlameWall(float dirX, float speed)
+	private void SpawnFlameWall(float dirX, float speed, bool isHighBarrier = false)
 	{
 		if (FlameWallScene == null)
 		{
@@ -661,9 +822,11 @@ public partial class FirewallEnemy : EnemyBase
 		}
 
 		var wave = FlameWallScene.Instantiate<FlameWallWave>();
-		wave.Initialize(dirX, speed, WaveDamage, WaveRange);
+		wave.Initialize(dirX, speed, WaveDamage, WaveRange, isHighBarrier);
 		worldParent.AddChild(wave);
-		wave.GlobalPosition = GlobalPosition + new Vector2(dirX * 14.0f, -1.0f);
+		// High barrier hovers at -33 px so a standing player (28 px tall) can smoothly walk/run underneath!
+		float yOffset = isHighBarrier ? -33.0f : -1.0f;
+		wave.GlobalPosition = GlobalPosition + new Vector2(dirX * 14.0f, yOffset);
 	}
 
 	private void SpawnSegmentBreakBurst(Vector2 worldPos)
@@ -776,7 +939,27 @@ public partial class FirewallEnemy : EnemyBase
 
 	public override void _Draw()
 	{
-		if (Engine.IsEditorHint() || !_isCharging)
+		if (Engine.IsEditorHint())
+		{
+			return;
+		}
+
+		// Highlight the currently open PORT 80 Weakspot Segment (takes 2x CRIT damage!)
+		if (ActiveSegments > 0 && CurrentHp > 0)
+		{
+			int seg = Mathf.Clamp(_openPortSegment, 0, ActiveSegments - 1);
+			float segCenterY = -(seg * _segmentHeight + _segmentHeight * 0.5f + 2.0f);
+			float pulse = 0.55f + 0.45f * Mathf.Sin(_animTime * 11.0f);
+			Color portCol = new Color(0.45f, 0.96f, 1.0f, 0.85f * pulse);
+			DrawRect(new Rect2(-11.0f, segCenterY - _segmentHeight * 0.44f, 22.0f, _segmentHeight * 0.88f), portCol, false, 1.6f);
+
+			if (_uiFont != null)
+			{
+				DrawString(_uiFont, new Vector2(13.0f, segCenterY + 2.0f), "PORT 80", HorizontalAlignment.Left, -1, 5, new Color(0.55f, 0.98f, 1.0f, 0.95f));
+			}
+		}
+
+		if (!_isCharging)
 		{
 			return;
 		}

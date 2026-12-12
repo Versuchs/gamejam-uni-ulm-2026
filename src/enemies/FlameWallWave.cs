@@ -7,6 +7,8 @@ public partial class FlameWallWave : CharacterBody2D
 	[Export] public float MaxDistance { get; set; } = 260.0f;
 	[Export] public float Lifetime { get; set; } = 3.0f;
 
+	public bool IsHighBarrier { get; private set; }
+
 	private float _direction = -1.0f;
 	private float _gravity;
 	private float _distanceTraveled;
@@ -14,12 +16,13 @@ public partial class FlameWallWave : CharacterBody2D
 	private Sprite2D _sprite;
 	private Area2D _hitbox;
 
-	public void Initialize(float directionX, float speed, int damage, float maxDistance)
+	public void Initialize(float directionX, float speed, int damage, float maxDistance, bool isHighBarrier = false)
 	{
 		_direction = directionX >= 0.0f ? 1.0f : -1.0f;
 		Speed = speed;
 		Damage = damage;
 		MaxDistance = maxDistance;
+		IsHighBarrier = isHighBarrier;
 	}
 
 	public override void _Ready()
@@ -48,6 +51,11 @@ public partial class FlameWallWave : CharacterBody2D
 		if (_sprite != null)
 		{
 			_sprite.FlipH = _direction > 0.0f;
+			if (IsHighBarrier)
+			{
+				// Distinct glowing plasma-violet/blue tint so players instantly recognize walk-under High Barriers!
+				_sprite.Modulate = new Color(0.75f, 0.52f, 1.45f, 1.0f);
+			}
 		}
 
 		if (_hitbox != null)
@@ -62,7 +70,12 @@ public partial class FlameWallWave : CharacterBody2D
 		_elapsed += dt;
 
 		Vector2 vel = Velocity;
-		if (!IsOnFloor())
+		if (IsHighBarrier)
+		{
+			// High floating barrier glides smoothly above head height (walk/run underneath!)
+			vel.Y = 0.0f;
+		}
+		else if (!IsOnFloor())
 		{
 			vel.Y += _gravity * dt;
 		}

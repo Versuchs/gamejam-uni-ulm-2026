@@ -10,6 +10,9 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 	private const string DefaultFirewallTexturePath = "res://assets/enemies/firewall.png";
 	private const string DefaultHitEffectPath = "res://scenes/player/HitEffect.tscn";
 
+	[Signal]
+	public delegate void DestroyedByPlayerEventHandler(Vector2 turretWorldPos);
+
 	[Export] public int MaxHp { get; set; } = 4;
 	[Export] public int BoltDamage { get; set; } = 1;
 	[Export] public int ContactDamage { get; set; } = 1;
@@ -145,6 +148,8 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 
 		if (CurrentHp <= 0)
 		{
+			// Notify parent Firewall Boss to launch a BACKFIRE feedback blast!
+			EmitSignal(SignalName.DestroyedByPlayer, GlobalPosition + new Vector2(0.0f, -10.0f));
 			ExplodeAndFree(hitDirection);
 		}
 	}
@@ -442,5 +447,67 @@ public partial class MiniFirewallBolt : Area2D
 		DrawCircle(Vector2.Zero, 4.6f * flicker, new Color(1.0f, 0.36f, 0.08f, 0.65f));
 		DrawCircle(Vector2.Zero, 3.0f * flicker, new Color(1.0f, 0.78f, 0.25f, 0.95f));
 		DrawCircle(Vector2.Zero, 1.5f, Colors.White);
+	}
+}
+
+/// <summary>
+/// Glowing energy feedback orb launched from a destroyed Mini-Firewall right back
+/// into the main Firewall Boss for bonus BACKFIRE damage!
+/// </summary>
+public partial class FirewallBackfireOrb : Node2D
+{
+	private FirewallEnemy _targetBoss;
+	private Vector2 _startPos;
+	private Vector2 _targetPos;
+	private int _bonusDamage = 4;
+	private float _duration = 0.48f;
+	private float _elapsed;
+
+	public void Initialize(FirewallEnemy targetBoss, Vector2 startPos, int bonusDamage = 4)
+	{
+		_targetBoss = targetBoss;
+		_startPos = startPos;
+		_bonusDamage = bonusDamage;
+		_targetPos = targetBoss != null ? targetBoss.GlobalPosition + new Vector2(0.0f, -24.0f) : startPos;
+	}
+
+	public override void _Ready()
+	{
+		ZIndex = 8;
+		GlobalPosition = _startPos;
+	}
+
+	public override void _Process(double delta)
+	{
+		_elapsed += (float)delta;
+		float t = Mathf.Clamp(_elapsed / Mathf.Max(0.05f, _duration), 0.0f, 1.0f);
+
+		if (_targetBoss != null && GodotObject.IsInstanceValid(_targetBoss))
+		{
+			_targetPos = _targetBoss.GlobalPosition + new Vector2(0.0f, -24.0f);
+		}
+
+		// High dramatic arc slamming back into the Firewall tower!
+		Vector2 linear = _startPos.Lerp(_targetPos, t);
+		float arcY = -Mathf.Sin(t * Mathf.Pi) * 52.0f;
+		GlobalPosition = linear + new Vector2(0.0f, arcY);
+		QueueRedraw();
+
+		if (t >= 1.0f)
+		{
+			if (_targetBoss != null && GodotObject.IsInstanceValid(_targetBoss))
+			{
+				_targetBoss.ReceiveBackfireDamage(_bonusDamage);
+			}
+			QueueFree();
+		}
+	}
+
+	public override void _Draw()
+	{
+		float pulse = 0.85f + 0.25f * Mathf.Sin(_elapsed * 45.0f);
+		DrawCircle(Vector2.Zero, 8.5f * pulse, new Color(0.45f, 0.95f, 1.0f, 0.45f));
+		DrawCircle(Vector2.Zero, 5.2f * pulse, new Color(1.0f, 0.65f, 0.20f, 0.92f));
+		DrawCircle(Vector2.Zero, 2.6f, Colors.White);
 	}
 }

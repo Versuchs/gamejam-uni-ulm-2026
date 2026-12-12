@@ -11,12 +11,14 @@ public partial class MagnifierEnemy : EnemyBase
 		SingleAimed = 0,
 		PrismNova360 = 1,
 		PrismFan = 2,
-		SpamBarrage = 3
+		SpamBarrage = 3,
+		MagnifyingBurn = 4
 	}
 
 	private enum MagnifierState
 	{
 		Scan,
+		Spotted,
 		Charge,
 		Lock,
 		Fire,
@@ -61,9 +63,16 @@ public partial class MagnifierEnemy : EnemyBase
 	private float _sweepSpeed = 1.9f;
 	private int _beamsRemainingInBurst;
 	private bool _hitPlayerThisFire;
+	private Vector2 _spottedPosWorld;
+	private Vector2 _burnSpotWorld;
+	private bool _alertedByHit;
+	private float _critPopupTimer;
+	private string _critPopupText = "";
+	private Color _critPopupColor = Colors.White;
 
 	private readonly List<Vector2> _activeBeamDirs = new();
 	private Label _phaseLabel;
+	private Label _statusPopupLabel;
 
 	private static readonly Color[] PrismSpectrum =
 	{
@@ -96,6 +105,78 @@ public partial class MagnifierEnemy : EnemyBase
 		{
 			_phaseLabel.Visible = false;
 		}
+
+		// Floating feedback label for "BUG FOUND!" & "CRACKED LENS! x2"
+		_statusPopupLabel = new Label
+		{
+			Visible = false,
+			Position = new Vector2(-46.0f, -38.0f),
+			Size = new Vector2(92.0f, 12.0f),
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		_statusPopupLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.03f, 0.12f, 1.0f));
+		_statusPopupLabel.AddThemeConstantOverride("outline_size", 2);
+		_statusPopupLabel.AddThemeFontSizeOverride("font_size", 5);
+		AddChild(_statusPopupLabel);
+	}
+
+	public override void TakeDamage(int amount, Vector2 hitDirection)
+	{
+		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
+		{
+			return;
+		}
+
+		int finalDamage = amount;
+
+		// High-Risk / High-Reward Glass Lens Weakness: hitting during Charge or Lock deals 2x CRIT!
+		if (_state == MagnifierState.Charge || _state == MagnifierState.Lock)
+		{
+			finalDamage = amount * 2;
+			ShowPopup("CRACKED LENS! x2", new Color(0.55f, 0.96f, 1.0f, 1.0f), 0.72f);
+			CallDeferred(nameof(SpawnLensCritBurst));
+		}
+		else if (_state == MagnifierState.Scan)
+		{
+			_alertedByHit = true;
+		}
+
+		base.TakeDamage(finalDamage, hitDirection);
+	}
+
+	private void ShowPopup(string text, Color color, float duration)
+	{
+		_critPopupText = text;
+		_critPopupColor = color;
+		_critPopupTimer = duration;
+		if (_statusPopupLabel != null)
+		{
+			_statusPopupLabel.Text = text;
+			_statusPopupLabel.AddThemeColorOverride("font_color", color);
+			_statusPopupLabel.Position = new Vector2(-46.0f, -36.0f);
+			_statusPopupLabel.Modulate = Colors.White;
+			_statusPopupLabel.Visible = true;
+		}
+	}
+
+	private void SpawnLensCritBurst()
+	{
+		if (HitEffectScene == null || !IsInsideTree())
+		{
+			return;
+		}
+
+		Node parent = GetParent() ?? GetTree().Root;
+		if (parent == null)
+		{
+			return;
+		}
+
+		var fx = HitEffectScene.Instantiate<HitEffect>();
+		fx.Initialize(Vector2.Up, 1.65f);
+		fx.Modulate = new Color(0.62f, 0.96f, 1.0f, 1.0f);
+		parent.AddChild(fx);
+		fx.GlobalPosition = GlobalPosition + SpriteOffset;
 	}
 
 	protected override Color GetDefaultModulate()
@@ -126,10 +207,40 @@ public partial class MagnifierEnemy : EnemyBase
 				_scanAngle = Mathf.Pi * 0.5f + Mathf.Sin(_time * 1.8f + _patrolPhase) * 0.95f;
 				if (player != null)
 				{
-					float dist = lensPos.DistanceTo(player.GlobalPosition);
-					if (dist <= DetectionRange)
+					Vector2 toPlayer = player.GlobalPosition - lensPos;
+					float dist = toPlayer.Length();
+					bool inRange = dist <= DetectionRange;
+					float angleDiff = Mathf.Abs(Mathf.AngleDifference(_scanAngle, toPlayer.Angle()));
+					bool spottedInCone = inRange && (angleDiff <= 0.36f || dist <= 62.0f || _alertedByHit);
+
+					if (spottedInCone)
 					{
+						_alertedByHit = false;
+						_spottedPosWorld = player.GlobalPosition;
+						_state = MagnifierState.Spotted;
+						_stateDuration = 0.28f;
+						_stateTimer = _stateDuration;
+						ShowPopup("BUG FOUND!", new Color(1.0f, 0.36f, 0.52f, 1.0f), 0.55f);
+					}
+				}
+				break;
+
+			case MagnifierState.Spotted:
+				if (player != null)
+				{
+					_spottedPosWorld = _spottedPosWorld.Lerp(player.GlobalPosition, Mathf.Clamp(dt * 12.0f, 0.0f, 1.0f));
+				}
+				_stateTimer -= dt;
+				if (_stateTimer <= 0.0f)
+				{
+					if (player != null)
+					{
+						float dist = lensPos.DistanceTo(player.GlobalPosition);
 						BeginRandomAttack(player, lensPos, dist);
+					}
+					else
+					{
+						_state = MagnifierState.Scan;
 					}
 				}
 				break;
@@ -143,7 +254,7 @@ public partial class MagnifierEnemy : EnemyBase
 					_state = MagnifierState.Lock;
 					_stateDuration = _pattern == AttackPattern.SpamBarrage
 						? (IsChaosMode ? 0.48f : 0.44f)
-						: (IsChaosMode ? LockDuration * 1.08f : LockDuration);
+						: (_pattern == AttackPattern.MagnifyingBurn ? 0.48f : (IsChaosMode ? LockDuration * 1.08f : LockDuration));
 					_stateTimer = _stateDuration;
 				}
 				break;
@@ -154,9 +265,12 @@ public partial class MagnifierEnemy : EnemyBase
 				{
 					_state = MagnifierState.Fire;
 					_hitPlayerThisFire = false;
-					_stateDuration = _pattern == AttackPattern.SpamBarrage
-						? 0.18f // crisp, jumpable spam laser
-						: BeamDuration; // short jumpable 0.22s laser!
+					_stateDuration = _pattern switch
+					{
+						AttackPattern.SpamBarrage => 0.18f,
+						AttackPattern.MagnifyingBurn => 0.28f,
+						_ => BeamDuration
+					};
 					_stateTimer = _stateDuration;
 				}
 				break;
@@ -166,12 +280,19 @@ public partial class MagnifierEnemy : EnemyBase
 
 				if (!_hitPlayerThisFire && player != null)
 				{
-					int dmg = _pattern == AttackPattern.SpamBarrage ? SpamBeamDamage : BeamDamage;
-					foreach (Vector2 dir in _activeBeamDirs)
+					if (_pattern == AttackPattern.MagnifyingBurn)
 					{
-						if (CheckBeamHit(player, lensPos, dir, dmg))
+						CheckFocalBurnHit(player);
+					}
+					else
+					{
+						int dmg = _pattern == AttackPattern.SpamBarrage ? SpamBeamDamage : BeamDamage;
+						foreach (Vector2 dir in _activeBeamDirs)
 						{
-							break;
+							if (CheckBeamHit(player, lensPos, dir, dmg))
+							{
+								break;
+							}
 						}
 					}
 				}
@@ -302,11 +423,12 @@ public partial class MagnifierEnemy : EnemyBase
 
 		if (IsChaosMode)
 		{
-			// <= 35% HP: chaotic spam, strong 5-way PrismFan shotgun shots & double-novas (no rotating sweep!)
+			// <= 35% HP: chaotic spam, strong 5-way PrismFan shotgun shots, Focal Burn & double-novas
 			pool.Add(AttackPattern.SpamBarrage);
 			pool.Add(AttackPattern.SpamBarrage);
 			pool.Add(AttackPattern.PrismFan);
 			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.MagnifyingBurn);
 			pool.Add(AttackPattern.PrismNova360);
 			if (distToPlayer < 85.0f)
 			{
@@ -315,11 +437,12 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 		else if (IsOvercharged)
 		{
-			// 35%-65% HP: unlocks SpamBarrage alongside strong Shotgun Fan, Aimed & Nova!
+			// 35%-65% HP: unlocks SpamBarrage alongside strong Shotgun Fan, Focal Burn, Aimed & Nova!
 			pool.Add(AttackPattern.SingleAimed);
 			pool.Add(AttackPattern.PrismNova360);
 			pool.Add(AttackPattern.PrismFan);
 			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.MagnifyingBurn);
 			pool.Add(AttackPattern.SpamBarrage);
 			if (distToPlayer < 85.0f)
 			{
@@ -328,9 +451,10 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 		else
 		{
-			// > 65% HP: 3 distinct base patterns (Aimed, PrismFan shotgun, 360° Nova)
+			// > 65% HP: 4 distinct base patterns (Aimed, PrismFan shotgun, Focal Burn, 360° Nova)
 			pool.Add(AttackPattern.SingleAimed);
 			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.MagnifyingBurn);
 			pool.Add(AttackPattern.PrismNova360);
 			if (distToPlayer < 85.0f)
 			{
@@ -374,6 +498,13 @@ public partial class MagnifierEnemy : EnemyBase
 				_beamsRemainingInBurst = IsChaosMode ? 4 : 3;
 				_stateDuration = BaseChargeDuration * (IsChaosMode ? 0.98f : 0.88f);
 				break;
+
+			case AttackPattern.MagnifyingBurn:
+				// Classic magnifying glass focal burn point on the floor beneath the player!
+				_beamsRemainingInBurst = IsChaosMode ? 2 : 1;
+				_burnSpotWorld = new Vector2(player.GlobalPosition.X, ResolveFloorY(player.GlobalPosition));
+				_stateDuration = 0.72f;
+				break;
 		}
 
 		RebuildBeamDirections();
@@ -407,8 +538,66 @@ public partial class MagnifierEnemy : EnemyBase
 		{
 			_baseAngle += _sweepSpeed * dt;
 		}
+		else if (_pattern == AttackPattern.MagnifyingBurn && player != null)
+		{
+			float desiredX = Mathf.Lerp(_burnSpotWorld.X, player.GlobalPosition.X, Mathf.Clamp(dt * 4.5f, 0.0f, 1.0f));
+			float groundY = ResolveFloorY(new Vector2(desiredX, player.GlobalPosition.Y));
+			_burnSpotWorld = new Vector2(desiredX, groundY);
+		}
 
 		RebuildBeamDirections();
+	}
+
+	private float ResolveFloorY(Vector2 refPos)
+	{
+		PhysicsDirectSpaceState2D space = GetWorld2D()?.DirectSpaceState;
+		if (space == null)
+		{
+			return refPos.Y + 14.0f;
+		}
+
+		var exclude = new Godot.Collections.Array<Rid> { GetRid() };
+		foreach (Node n in GetTree().GetNodesInGroup("player"))
+		{
+			if (n is CollisionObject2D co) exclude.Add(co.GetRid());
+		}
+		foreach (Node n in GetTree().GetNodesInGroup("enemy"))
+		{
+			if (n is CollisionObject2D co) exclude.Add(co.GetRid());
+		}
+
+		var query = PhysicsRayQueryParameters2D.Create(
+			new Vector2(refPos.X, refPos.Y - 40.0f),
+			new Vector2(refPos.X, refPos.Y + 120.0f),
+			1u
+		);
+		query.Exclude = exclude;
+		query.CollideWithAreas = false;
+		query.CollideWithBodies = true;
+
+		var hit = space.IntersectRay(query);
+		if (hit.Count > 0 && hit.TryGetValue("position", out Variant posVar))
+		{
+			return posVar.AsVector2().Y;
+		}
+
+		return refPos.Y + 14.0f;
+	}
+
+	private void CheckFocalBurnHit(Node2D player)
+	{
+		Vector2 p = player.GlobalPosition;
+		// Vertical burning pillar rising from _burnSpotWorld (half-width 13px, height 96px)
+		if (Mathf.Abs(p.X - _burnSpotWorld.X) <= 14.0f && p.Y <= _burnSpotWorld.Y + 6.0f && p.Y >= _burnSpotWorld.Y - 96.0f)
+		{
+			PlayerHealth health = player.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+			if (health != null)
+			{
+				_hitPlayerThisFire = true;
+				float pushX = p.X >= _burnSpotWorld.X ? 1.0f : -1.0f;
+				DealDamageToPlayer(health, BeamDamage, new Vector2(pushX, -1.0f).Normalized());
+			}
+		}
 	}
 
 	private void RebuildBeamDirections()
@@ -448,6 +637,25 @@ public partial class MagnifierEnemy : EnemyBase
 					_activeBeamDirs.Add(Vector2.FromAngle(_baseAngle + t * spread));
 				}
 				break;
+			}
+		}
+	}
+
+	protected override void OnEnemyProcess(float dt)
+	{
+		if (_critPopupTimer > 0.0f)
+		{
+			_critPopupTimer = Mathf.Max(0.0f, _critPopupTimer - dt);
+			if (_statusPopupLabel != null)
+			{
+				_statusPopupLabel.Position += new Vector2(0.0f, -12.0f * dt);
+				Color m = _statusPopupLabel.Modulate;
+				m.A = Mathf.Clamp(_critPopupTimer / 0.35f, 0.0f, 1.0f);
+				_statusPopupLabel.Modulate = m;
+				if (_critPopupTimer <= 0.0f)
+				{
+					_statusPopupLabel.Visible = false;
+				}
 			}
 		}
 	}
@@ -538,14 +746,27 @@ public partial class MagnifierEnemy : EnemyBase
 
 		if (_state == MagnifierState.Scan)
 		{
-			float halfSpread = 0.24f;
-			Vector2 left = lens + Vector2.FromAngle(_scanAngle - halfSpread) * 95.0f;
-			Vector2 right = lens + Vector2.FromAngle(_scanAngle + halfSpread) * 95.0f;
+			float halfSpread = 0.28f;
+			Vector2 left = lens + Vector2.FromAngle(_scanAngle - halfSpread) * 115.0f;
+			Vector2 right = lens + Vector2.FromAngle(_scanAngle + halfSpread) * 115.0f;
 			DrawPolygon(
 				new[] { lens, left, right },
-				new[] { new Color(0.45f, 0.90f, 1.0f, 0.24f), new Color(0.45f, 0.90f, 1.0f, 0.02f), new Color(0.45f, 0.90f, 1.0f, 0.02f) }
+				new[] { new Color(0.45f, 0.90f, 1.0f, 0.26f), new Color(0.45f, 0.90f, 1.0f, 0.02f), new Color(0.45f, 0.90f, 1.0f, 0.02f) }
 			);
-			DrawLine(lens, lens + Vector2.FromAngle(_scanAngle) * 95.0f, new Color(0.65f, 0.96f, 1.0f, 0.35f), 1.0f);
+			DrawLine(lens, lens + Vector2.FromAngle(_scanAngle) * 115.0f, new Color(0.65f, 0.96f, 1.0f, 0.42f), 1.0f);
+		}
+		else if (_state == MagnifierState.Spotted)
+		{
+			// Crisp red "BUG FOUND!" lock-on crosshair snapping onto the player!
+			Vector2 targetLocal = ToLocal(_spottedPosWorld);
+			float t = 1.0f - Mathf.Clamp(_stateTimer / Mathf.Max(0.01f, _stateDuration), 0.0f, 1.0f);
+			float r = Mathf.Lerp(22.0f, 10.0f, t);
+			Color alertCol = new Color(1.0f, 0.28f, 0.42f, 0.95f);
+
+			DrawLine(lens, targetLocal, new Color(1.0f, 0.32f, 0.48f, 0.45f), 1.2f);
+			DrawArc(targetLocal, r, 0.0f, Mathf.Tau, 20, alertCol, 1.6f);
+			DrawLine(targetLocal + new Vector2(-r - 3, 0), targetLocal + new Vector2(r + 3, 0), alertCol, 1.2f);
+			DrawLine(targetLocal + new Vector2(0, -r - 3), targetLocal + new Vector2(0, r + 3), alertCol, 1.2f);
 		}
 		else if (_state == MagnifierState.Charge || _state == MagnifierState.Lock)
 		{
@@ -557,29 +778,88 @@ public partial class MagnifierEnemy : EnemyBase
 			bool heavyGather = _pattern == AttackPattern.PrismNova360 || IsChaosMode;
 			DrawMoonGatherEffect(lens, chargeRatio, heavyGather);
 
-			for (int i = 0; i < _activeBeamDirs.Count; i++)
+			if (_pattern == AttackPattern.MagnifyingBurn)
 			{
-				DrawSightline(lens, _activeBeamDirs[i], locked, i);
+				DrawFocalBurnTelegraph(lens, chargeRatio, locked);
+			}
+			else
+			{
+				for (int i = 0; i < _activeBeamDirs.Count; i++)
+				{
+					DrawSightline(lens, _activeBeamDirs[i], locked, i);
+				}
 			}
 		}
 		else if (_state == MagnifierState.Fire)
 		{
 			float fade = Mathf.Clamp(_stateTimer / Mathf.Max(0.01f, _stateDuration), 0.0f, 1.0f);
 
-			float width = _pattern == AttackPattern.PrismNova360 ? BeamHalfWidth * 0.80f
-				: _pattern == AttackPattern.SpamBarrage ? BeamHalfWidth * 0.78f
-				: BeamHalfWidth;
-
-			for (int i = 0; i < _activeBeamDirs.Count; i++)
+			if (_pattern == AttackPattern.MagnifyingBurn)
 			{
-				Color tint = (_pattern == AttackPattern.PrismFan || IsChaosMode)
-					? PrismSpectrum[i % PrismSpectrum.Length]
-					: new Color(0.66f, 0.24f, 1.0f, 1.0f);
-				DrawPrismBeam(lens, _activeBeamDirs[i], fade, width, tint);
+				DrawFocalBurnPillar(lens, fade);
+			}
+			else
+			{
+				float width = _pattern == AttackPattern.PrismNova360 ? BeamHalfWidth * 0.80f
+					: _pattern == AttackPattern.SpamBarrage ? BeamHalfWidth * 0.78f
+					: BeamHalfWidth;
+
+				for (int i = 0; i < _activeBeamDirs.Count; i++)
+				{
+					Color tint = (_pattern == AttackPattern.PrismFan || IsChaosMode)
+						? PrismSpectrum[i % PrismSpectrum.Length]
+						: new Color(0.66f, 0.24f, 1.0f, 1.0f);
+					DrawPrismBeam(lens, _activeBeamDirs[i], fade, width, tint);
+				}
 			}
 
 			DrawLensBurst(lens, fade, _pattern == AttackPattern.PrismNova360 ? 16.0f : 12.0f);
 		}
+	}
+
+	private void DrawFocalBurnTelegraph(Vector2 lens, float chargeRatio, bool locked)
+	{
+		Vector2 spot = ToLocal(_burnSpotWorld);
+		float ringR = Mathf.Lerp(22.0f, 9.0f, chargeRatio);
+		bool blink = locked && ((int)(_time * 32.0f) % 2 == 0);
+
+		// Focusing sunlight/moonlight cone from lens straight onto the ground spot
+		Vector2[] cone =
+		{
+			lens + new Vector2(-6.0f, 2.0f),
+			lens + new Vector2(6.0f, 2.0f),
+			spot + new Vector2(ringR * 0.75f, 0.0f),
+			spot + new Vector2(-ringR * 0.75f, 0.0f)
+		};
+		Color coneCol = locked
+			? new Color(1.0f, 0.55f, 0.22f, blink ? 0.34f : 0.18f)
+			: new Color(0.65f, 0.94f, 1.0f, 0.14f + chargeRatio * 0.14f);
+		DrawColoredPolygon(cone, coneCol);
+
+		// Ground focal spot scorching inward
+		Color spotCol = locked
+			? (blink ? new Color(1.0f, 0.28f, 0.20f, 0.95f) : new Color(1.0f, 0.90f, 0.35f, 0.95f))
+			: new Color(1.0f, 0.72f, 0.26f, 0.65f + chargeRatio * 0.30f);
+
+		DrawRect(new Rect2(spot.X - ringR, spot.Y - 2.5f, ringR * 2.0f, 4.5f), new Color(spotCol.R, spotCol.G, spotCol.B, 0.55f));
+		DrawArc(spot, ringR, Mathf.Pi, Mathf.Tau, 16, spotCol, 1.8f);
+		DrawCircle(spot, 3.0f + chargeRatio * 2.5f, Colors.White);
+	}
+
+	private void DrawFocalBurnPillar(Vector2 lens, float fade)
+	{
+		Vector2 spot = ToLocal(_burnSpotWorld);
+		Vector2 top = spot + new Vector2(0.0f, -96.0f);
+		float pulse = 0.88f + 0.14f * Mathf.Sin(_time * 48.0f);
+
+		// Focused beam feeding from the lens into the burning ground point
+		DrawLine(lens, spot, new Color(0.85f, 0.96f, 1.0f, 0.85f * fade), 4.0f * pulse);
+
+		// Blazing vertical burn pillar erupting straight up from the scorched floor!
+		DrawLine(spot, top, new Color(1.0f, 0.34f, 0.12f, 0.50f * fade), 26.0f * pulse);
+		DrawLine(spot, top, new Color(1.0f, 0.78f, 0.26f, 0.82f * fade), 15.0f * pulse);
+		DrawLine(spot, top, new Color(1.0f, 0.98f, 0.85f, fade), 6.5f * pulse);
+		DrawCircle(spot, 14.0f * pulse, new Color(1.0f, 0.85f, 0.40f, 0.85f * fade));
 	}
 
 	private void DrawMoonGatherEffect(Vector2 lens, float chargeRatio, bool heavy)
