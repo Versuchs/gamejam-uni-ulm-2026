@@ -4,6 +4,10 @@
 [ext_resource type="Texture2D" uid="uid://64xm7nbqutgs" path="res://assets/player/walk.png" id="3_4kuee"]
 [ext_resource type="Texture2D" uid="uid://dltys8tvwxa4q" path="res://assets/player/idl.png" id="3_tpg5x"]
 [ext_resource type="Texture2D" uid="uid://b78hu3wd1xd8x" path="res://assets/player/jump.png" id="4_524rm"]
+[ext_resource type="Script" uid="uid://dqhud0a2ubcic" path="res://src/player/PlayerCombat.cs" id="5_combat"]
+[ext_resource type="PackedScene" path="res://scenes/player/Projectile.tscn" id="6_proj"]
+[ext_resource type="PackedScene" path="res://scenes/player/MeleeAttack.tscn" id="7_melee"]
+[ext_resource type="Texture2D" uid="uid://bgsb0fbyvqn7y" path="res://assets/player/mouth_flash.png" id="8_flash"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_8qjgm"]
 atlas = ExtResource("3_tpg5x")
@@ -129,7 +133,7 @@ script = ExtResource("1_gfjak")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1947742053]
 zoom = Vector2(2.03, 2.03)
-position_smoothing_speed = 2.0
+position_smoothing_speed = 8.0
 
 [node name="Animation" type="AnimatedSprite2D" parent="." unique_id=1068621172]
 sprite_frames = SubResource("SpriteFrames_jug8j")
@@ -139,3 +143,15 @@ frame_progress = 0.4693461
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2129698045]
 position = Vector2(0, 2)
 shape = SubResource("RectangleShape2D_wr5hl")
+
+[node name="PlayerCombat" type="Node2D" parent="." unique_id=1155228283]
+position = Vector2(0, -8)
+script = ExtResource("5_combat")
+ProjectileScene = ExtResource("6_proj")
+MeleeAttackScene = ExtResource("7_melee")
+
+[node name="MouthFlash" type="Sprite2D" parent="PlayerCombat" unique_id=159613873]
+visible = false
+z_index = 6
+texture_filter = 1
+texture = ExtResource("8_flash")
