@@ -1,0 +1,594 @@
+using Godot;
+using System.Collections.Generic;
+
+[Tool]
+public partial class MagnifierEnemy : EnemyBase
+{
+	public override EnemyType EnemyKind => EnemyType.Magnifier;
+
+	private enum AttackPattern
+	{
+		SingleAimed = 0,
+		PrismNova360 = 1,
+		PrismFan = 2,
+		SpamBarrage = 3
+	}
+
+	private enum MagnifierState
+	{
+		Scan,
+		Charge,
+		Lock,
+		Fire,
+		BetweenBursts,
+		Cooldown
+	}
+
+	[ExportGroup("Magnifier (Escalating Moon Prism)")]
+	[Export] public float HoverAmplitude { get; set; } = 6.0f;
+	[Export] public float BaseChargeDuration { get; set; } = 0.96f;
+	[Export] public float LockDuration { get; set; } = 0.46f;
+	[Export] public float BeamDuration { get; set; } = 0.22f;
+	[Export] public float BaseCooldownDuration { get; set; } = 1.65f;
+	[Export] public float BeamLength { get; set; } = 245.0f;
+	[Export] public float BeamHalfWidth { get; set; } = 8.5f;
+	[Export] public int BeamDamage { get; set; } = 2;
+	[Export] public int SpamBeamDamage { get; set; } = 1;
+
+	private float HpRatio => Mathf.Clamp((float)CurrentHp / Mathf.Max(1, MaxHp), 0.0f, 1.0f);
+	private bool IsOvercharged => HpRatio <= 0.65f;
+	private bool IsChaosMode => HpRatio <= 0.35f;
+
+	private MagnifierState _state = MagnifierState.Scan;
+	private AttackPattern _pattern = AttackPattern.SingleAimed;
+	private AttackPattern _lastPattern = AttackPattern.SingleAimed;
+
+	private Vector2 _homePos;
+	private float _time;
+	private float _stateTimer;
+	private float _stateDuration = 0.5f;
+	private float _scanAngle = Mathf.Pi * 0.5f;
+
+	private Vector2 _aimDir = Vector2.Down;
+	private float _baseAngle;
+	private float _sweepSpeed = 1.9f;
+	private int _beamsRemainingInBurst;
+	private bool _hitPlayerThisFire;
+
+	private readonly List<Vector2> _activeBeamDirs = new();
+	private Label _phaseLabel;
+
+	private static readonly Color[] PrismSpectrum =
+	{
+		new Color(1.0f, 0.30f, 0.48f, 1.0f), // crimson-pink
+		new Color(1.0f, 0.72f, 0.24f, 1.0f), // prism gold
+		new Color(0.42f, 0.98f, 0.72f, 1.0f), // emerald-mint
+		new Color(0.32f, 0.92f, 1.0f, 1.0f), // moonlight cyan
+		new Color(0.76f, 0.42f, 1.0f, 1.0f)  // cosmic violet
+	};
+
+	protected override void OnEnemyReady()
+	{
+		_homePos = GlobalPosition;
+		ReceivesKnockback = false;
+		_phaseLabel = GetNodeOrNull<Label>("PhaseLabel");
+		if (_phaseLabel != null)
+		{
+			_phaseLabel.Visible = false;
+		}
+	}
+
+	protected override Color GetDefaultModulate()
+	{
+		if (IsChaosMode)
+		{
+			return new Color(1.25f, 0.85f, 1.45f, 1.0f);
+		}
+		if (IsOvercharged)
+		{
+			return new Color(0.95f, 1.12f, 1.32f, 1.0f);
+		}
+		return Colors.White;
+	}
+
+	protected override void OnEnemyPhysicsProcess(float dt)
+	{
+		_time += dt;
+
+		// Calm, readable hover speed even in rage/chaos phases
+		float speedScale = IsChaosMode ? 0.95f : (IsOvercharged ? 0.98f : 1.0f);
+		Vector2 hoverOffset = new Vector2(
+			Mathf.Sin(_time * 0.95f * speedScale) * 14.0f,
+			Mathf.Sin(_time * 1.9f * speedScale) * HoverAmplitude
+		);
+
+		if (_state == MagnifierState.Scan || _state == MagnifierState.Cooldown || _state == MagnifierState.BetweenBursts)
+		{
+			GlobalPosition = GlobalPosition.Lerp(_homePos + hoverOffset, Mathf.Clamp(dt * 3.2f, 0.0f, 1.0f));
+		}
+
+		Node2D player = GetActivePlayer();
+		Vector2 lensPos = GlobalPosition + SpriteOffset;
+
+		switch (_state)
+		{
+			case MagnifierState.Scan:
+				_scanAngle = Mathf.Pi * 0.5f + Mathf.Sin(_time * 2.0f * speedScale) * 0.95f;
+				if (player != null)
+				{
+					float dist = lensPos.DistanceTo(player.GlobalPosition);
+					if (dist <= DetectionRange)
+					{
+						BeginRandomAttack(player, lensPos, dist);
+					}
+				}
+				break;
+
+			case MagnifierState.Charge:
+				UpdateChargeAim(dt, player, lensPos);
+				_stateTimer -= dt;
+				if (_stateTimer <= 0.0f)
+				{
+					RebuildBeamDirections();
+					_state = MagnifierState.Lock;
+					_stateDuration = _pattern == AttackPattern.SpamBarrage
+						? (IsChaosMode ? 0.48f : 0.44f)
+						: (IsChaosMode ? LockDuration * 1.08f : LockDuration);
+					_stateTimer = _stateDuration;
+				}
+				break;
+
+			case MagnifierState.Lock:
+				_stateTimer -= dt;
+				if (_stateTimer <= 0.0f)
+				{
+					_state = MagnifierState.Fire;
+					_hitPlayerThisFire = false;
+					_stateDuration = _pattern == AttackPattern.SpamBarrage
+						? 0.18f // crisp, jumpable spam laser
+						: BeamDuration; // short jumpable 0.22s laser!
+					_stateTimer = _stateDuration;
+				}
+				break;
+
+			case MagnifierState.Fire:
+				_stateTimer -= dt;
+
+				if (!_hitPlayerThisFire && player != null)
+				{
+					int dmg = _pattern == AttackPattern.SpamBarrage ? SpamBeamDamage : BeamDamage;
+					foreach (Vector2 dir in _activeBeamDirs)
+					{
+						if (CheckBeamHit(player, lensPos, dir, dmg))
+						{
+							break;
+						}
+					}
+				}
+
+				if (_stateTimer <= 0.0f)
+				{
+					_beamsRemainingInBurst--;
+					if (_beamsRemainingInBurst > 0 && player != null && lensPos.DistanceTo(player.GlobalPosition) <= DetectionRange * 1.35f)
+					{
+						EnterBetweenBurst(player, lensPos);
+					}
+					else
+					{
+						_activeBeamDirs.Clear();
+						_state = MagnifierState.Cooldown;
+						float cdMult = IsChaosMode ? 1.08f : (IsOvercharged ? 1.0f : 1.0f);
+						_stateDuration = BaseCooldownDuration * cdMult * (float)GD.RandRange(0.92, 1.15);
+						_stateTimer = _stateDuration;
+					}
+				}
+				break;
+
+			case MagnifierState.BetweenBursts:
+				_stateTimer -= dt;
+				if (_stateTimer <= 0.0f)
+				{
+					if (player == null)
+					{
+						_state = MagnifierState.Scan;
+						break;
+					}
+
+					if (_pattern == AttackPattern.SpamBarrage)
+					{
+						// Snap to player's new position & give a generous telegraph lock before firing!
+						_aimDir = (player.GlobalPosition - lensPos).Normalized();
+						_baseAngle = _aimDir.Angle() + (float)GD.RandRange(-0.08, 0.08);
+						RebuildBeamDirections();
+						_state = MagnifierState.Lock;
+						_stateDuration = IsChaosMode ? 0.48f : 0.44f;
+						_stateTimer = _stateDuration;
+					}
+					else if (_pattern == AttackPattern.PrismNova360)
+					{
+						// Offset angle for a criss-cross second Nova wave!
+						int count = Mathf.Max(4, _activeBeamDirs.Count);
+						_baseAngle += Mathf.Pi / count;
+						RebuildBeamDirections();
+						_state = MagnifierState.Lock;
+						_stateDuration = LockDuration * 1.08f;
+						_stateTimer = _stateDuration;
+					}
+					else
+					{
+						// Follow-up aimed beam or shotgun fan
+						_aimDir = (player.GlobalPosition - lensPos).Normalized();
+						_baseAngle = _aimDir.Angle();
+						_state = MagnifierState.Charge;
+						_stateDuration = BaseChargeDuration * 0.82f;
+						_stateTimer = _stateDuration;
+					}
+				}
+				break;
+
+			case MagnifierState.Cooldown:
+				_stateTimer -= dt;
+				if (_stateTimer <= 0.0f)
+				{
+					_state = MagnifierState.Scan;
+				}
+				break;
+		}
+
+		UpdatePhaseVisuals();
+		QueueRedraw();
+	}
+
+	private void BeginRandomAttack(Node2D player, Vector2 lensPos, float distToPlayer)
+	{
+		// Build weighted attack pool that gets crazier as HP drops!
+		List<AttackPattern> pool = new();
+
+		if (IsChaosMode)
+		{
+			// <= 35% HP: chaotic spam, strong 5-way PrismFan shotgun shots & double-novas (no rotating sweep!)
+			pool.Add(AttackPattern.SpamBarrage);
+			pool.Add(AttackPattern.SpamBarrage);
+			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.PrismNova360);
+			if (distToPlayer < 85.0f)
+			{
+				pool.Add(AttackPattern.PrismNova360);
+			}
+		}
+		else if (IsOvercharged)
+		{
+			// 35%-65% HP: unlocks SpamBarrage alongside strong Shotgun Fan, Aimed & Nova!
+			pool.Add(AttackPattern.SingleAimed);
+			pool.Add(AttackPattern.PrismNova360);
+			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.SpamBarrage);
+			if (distToPlayer < 85.0f)
+			{
+				pool.Add(AttackPattern.PrismNova360);
+			}
+		}
+		else
+		{
+			// > 65% HP: 3 distinct base patterns (Aimed, PrismFan shotgun, 360° Nova)
+			pool.Add(AttackPattern.SingleAimed);
+			pool.Add(AttackPattern.PrismFan);
+			pool.Add(AttackPattern.PrismNova360);
+			if (distToPlayer < 85.0f)
+			{
+				pool.Add(AttackPattern.PrismNova360);
+			}
+		}
+
+		// Prefer picking a different pattern than the previous one for maximum variety
+		AttackPattern chosen = pool[(int)(GD.Randi() % pool.Count)];
+		if (chosen == _lastPattern && pool.Count > 1)
+		{
+			chosen = pool[(int)(GD.Randi() % pool.Count)];
+		}
+
+		_pattern = chosen;
+		_lastPattern = chosen;
+		_aimDir = (player.GlobalPosition - lensPos).Normalized();
+		_baseAngle = _aimDir.Angle();
+
+		switch (_pattern)
+		{
+			case AttackPattern.SingleAimed:
+				_beamsRemainingInBurst = (IsOvercharged || GD.Randf() < 0.35f) ? 2 : 1;
+				_stateDuration = BaseChargeDuration * (IsChaosMode ? 1.05f : 0.95f);
+				break;
+
+			case AttackPattern.PrismNova360:
+				_beamsRemainingInBurst = IsChaosMode ? 2 : (IsOvercharged && GD.Randf() < 0.5f ? 2 : 1);
+				_baseAngle = (float)GD.RandRange(0.0, Mathf.Pi / 4.0);
+				_sweepSpeed = (GD.Randf() < 0.5f ? 1.0f : -1.0f) * 0.55f;
+				_stateDuration = BaseChargeDuration * (IsChaosMode ? 1.25f : 1.15f);
+				break;
+
+			case AttackPattern.PrismFan:
+				_beamsRemainingInBurst = IsChaosMode ? 2 : 1;
+				_stateDuration = BaseChargeDuration * (IsChaosMode ? 1.10f : 1.0f);
+				break;
+
+			case AttackPattern.SpamBarrage:
+				// Rhythmic, dodgeable spam barrage: 3 shots in Overcharge, 4 in Chaos Mode
+				_beamsRemainingInBurst = IsChaosMode ? 4 : 3;
+				_stateDuration = BaseChargeDuration * (IsChaosMode ? 0.98f : 0.88f);
+				break;
+		}
+
+		RebuildBeamDirections();
+		_state = MagnifierState.Charge;
+		_stateTimer = _stateDuration;
+	}
+
+	private void EnterBetweenBurst(Node2D player, Vector2 lensPos)
+	{
+		_activeBeamDirs.Clear();
+		_state = MagnifierState.BetweenBursts;
+		_stateDuration = _pattern switch
+		{
+			AttackPattern.SpamBarrage => IsChaosMode ? 0.40f : 0.36f,
+			AttackPattern.PrismNova360 => 0.52f,
+			_ => 0.45f
+		};
+		_stateTimer = _stateDuration;
+	}
+
+	private void UpdateChargeAim(float dt, Node2D player, Vector2 lensPos)
+	{
+		if (player != null && (_pattern == AttackPattern.SingleAimed || _pattern == AttackPattern.PrismFan || _pattern == AttackPattern.SpamBarrage))
+		{
+			Vector2 desired = (player.GlobalPosition - lensPos).Normalized();
+			float trackRate = IsChaosMode ? 5.0f : (IsOvercharged ? 5.8f : 7.2f);
+			_aimDir = _aimDir.Lerp(desired, Mathf.Clamp(dt * trackRate, 0.0f, 1.0f)).Normalized();
+			_baseAngle = _aimDir.Angle();
+		}
+		else if (_pattern == AttackPattern.PrismNova360)
+		{
+			_baseAngle += _sweepSpeed * dt;
+		}
+
+		RebuildBeamDirections();
+	}
+
+	private void RebuildBeamDirections()
+	{
+		_activeBeamDirs.Clear();
+
+		switch (_pattern)
+		{
+			case AttackPattern.SingleAimed:
+			case AttackPattern.SpamBarrage:
+				_activeBeamDirs.Add(Vector2.FromAngle(_baseAngle));
+				// In Chaos Mode, occasional twin-beam spam!
+				if (_pattern == AttackPattern.SpamBarrage && IsChaosMode && _beamsRemainingInBurst % 2 == 0)
+				{
+					_activeBeamDirs.Add(Vector2.FromAngle(_baseAngle + 0.34f));
+					_activeBeamDirs.Add(Vector2.FromAngle(_baseAngle - 0.34f));
+				}
+				break;
+
+			case AttackPattern.PrismNova360:
+			{
+				int count = IsChaosMode ? 10 : (IsOvercharged ? 8 : 6);
+				for (int i = 0; i < count; i++)
+				{
+					_activeBeamDirs.Add(Vector2.FromAngle(_baseAngle + Mathf.Tau * i / count));
+				}
+				break;
+			}
+
+			case AttackPattern.PrismFan:
+			{
+				int count = IsOvercharged ? 5 : 3;
+				float spread = IsOvercharged ? 1.12f : 0.72f;
+				for (int i = 0; i < count; i++)
+				{
+					float t = count == 1 ? 0.0f : ((float)i / (count - 1)) - 0.5f;
+					_activeBeamDirs.Add(Vector2.FromAngle(_baseAngle + t * spread));
+				}
+				break;
+			}
+		}
+	}
+
+	private void UpdatePhaseVisuals()
+	{
+		if (_phaseLabel != null)
+		{
+			_phaseLabel.Visible = IsOvercharged;
+			if (IsChaosMode)
+			{
+				_phaseLabel.Text = _pattern == AttackPattern.SpamBarrage ? "PRISM SPAM!" : "CHAOS PRISM!";
+				_phaseLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.42f, 0.88f, 1.0f));
+			}
+			else if (IsOvercharged)
+			{
+				_phaseLabel.Text = "OVERCHARGE!";
+				_phaseLabel.AddThemeColorOverride("font_color", new Color(0.58f, 0.96f, 1.0f, 1.0f));
+			}
+		}
+
+		if (Sprite != null)
+		{
+			if (IsChaosMode && (_state == MagnifierState.Charge || _state == MagnifierState.Fire))
+			{
+				float j = ((int)(_time * 54.0f) % 2 == 0 ? 1.0f : -1.0f) * 1.4f;
+				Sprite.Offset = new Vector2(j, 0.0f);
+			}
+			else
+			{
+				Sprite.Offset = Vector2.Zero;
+			}
+
+			if (HitFlashTimer <= 0.0f)
+			{
+				Sprite.Modulate = GetDefaultModulate();
+			}
+		}
+	}
+
+	private bool CheckBeamHit(Node2D player, Vector2 lensPos, Vector2 beamDir, int damage)
+	{
+		Vector2 segStart = lensPos;
+		Vector2 segEnd = lensPos + beamDir * BeamLength;
+		Vector2 playerCenter = player.GlobalPosition + new Vector2(0.0f, -2.0f);
+
+		float dist = DistancePointToSegment(playerCenter, segStart, segEnd);
+		if (dist <= BeamHalfWidth + 4.5f)
+		{
+			PlayerHealth health = player.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+			if (health != null)
+			{
+				_hitPlayerThisFire = true;
+				DealDamageToPlayer(health, damage, beamDir);
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static float DistancePointToSegment(Vector2 p, Vector2 a, Vector2 b)
+	{
+		Vector2 ab = b - a;
+		float lenSq = ab.LengthSquared();
+		if (lenSq <= 0.0001f)
+		{
+			return p.DistanceTo(a);
+		}
+		float t = Mathf.Clamp((p - a).Dot(ab) / lenSq, 0.0f, 1.0f);
+		return p.DistanceTo(a + ab * t);
+	}
+
+	public override void _Draw()
+	{
+		if (Engine.IsEditorHint())
+		{
+			return;
+		}
+
+		Vector2 lens = SpriteOffset;
+
+		if (IsChaosMode)
+		{
+			float auraR = 12.0f + Mathf.Sin(_time * 16.0f) * 2.5f;
+			DrawArc(lens, auraR, 0.0f, Mathf.Tau, 20, new Color(0.85f, 0.42f, 1.0f, 0.45f), 1.4f);
+		}
+
+		if (_state == MagnifierState.Scan)
+		{
+			float halfSpread = 0.24f;
+			Vector2 left = lens + Vector2.FromAngle(_scanAngle - halfSpread) * 95.0f;
+			Vector2 right = lens + Vector2.FromAngle(_scanAngle + halfSpread) * 95.0f;
+			DrawPolygon(
+				new[] { lens, left, right },
+				new[] { new Color(0.45f, 0.90f, 1.0f, 0.24f), new Color(0.45f, 0.90f, 1.0f, 0.02f), new Color(0.45f, 0.90f, 1.0f, 0.02f) }
+			);
+			DrawLine(lens, lens + Vector2.FromAngle(_scanAngle) * 95.0f, new Color(0.65f, 0.96f, 1.0f, 0.35f), 1.0f);
+		}
+		else if (_state == MagnifierState.Charge || _state == MagnifierState.Lock)
+		{
+			bool locked = _state == MagnifierState.Lock;
+			float chargeRatio = locked
+				? 1.0f
+				: 1.0f - Mathf.Clamp(_stateTimer / Mathf.Max(0.01f, _stateDuration), 0.0f, 1.0f);
+
+			bool heavyGather = _pattern == AttackPattern.PrismNova360 || IsChaosMode;
+			DrawMoonGatherEffect(lens, chargeRatio, heavyGather);
+
+			for (int i = 0; i < _activeBeamDirs.Count; i++)
+			{
+				DrawSightline(lens, _activeBeamDirs[i], locked, i);
+			}
+		}
+		else if (_state == MagnifierState.Fire)
+		{
+			float fade = Mathf.Clamp(_stateTimer / Mathf.Max(0.01f, _stateDuration), 0.0f, 1.0f);
+
+			float width = _pattern == AttackPattern.PrismNova360 ? BeamHalfWidth * 0.80f
+				: _pattern == AttackPattern.SpamBarrage ? BeamHalfWidth * 0.78f
+				: BeamHalfWidth;
+
+			for (int i = 0; i < _activeBeamDirs.Count; i++)
+			{
+				Color tint = (_pattern == AttackPattern.PrismFan || IsChaosMode)
+					? PrismSpectrum[i % PrismSpectrum.Length]
+					: new Color(0.66f, 0.24f, 1.0f, 1.0f);
+				DrawPrismBeam(lens, _activeBeamDirs[i], fade, width, tint);
+			}
+
+			DrawLensBurst(lens, fade, _pattern == AttackPattern.PrismNova360 ? 16.0f : 12.0f);
+		}
+	}
+
+	private void DrawMoonGatherEffect(Vector2 lens, float chargeRatio, bool heavy)
+	{
+		int rayHalf = heavy ? 3 : 2;
+		for (int i = -rayHalf; i <= rayHalf; i++)
+		{
+			Vector2 skyStart = lens + new Vector2(i * 19.0f + Mathf.Sin(_time * 7.0f + i) * 3.0f, -100.0f);
+			Color rayCol = i % 2 == 0
+				? new Color(0.55f, 0.92f, 1.0f, 0.24f + chargeRatio * 0.50f)
+				: new Color(0.84f, 0.52f, 1.0f, 0.20f + chargeRatio * 0.45f);
+			DrawLine(skyStart, lens, rayCol, 1.0f + chargeRatio * (heavy ? 1.8f : 1.4f));
+		}
+
+		if (heavy)
+		{
+			float ringR = Mathf.Lerp(26.0f, 9.0f, chargeRatio);
+			DrawArc(lens, ringR, 0.0f, Mathf.Tau, 24, new Color(0.75f, 0.92f, 1.0f, 0.45f + chargeRatio * 0.5f), 1.6f);
+		}
+
+		float orbRadius = Mathf.Lerp(2.5f, heavy ? 10.5f : 8.0f, chargeRatio);
+		DrawCircle(lens, orbRadius + 2.5f, new Color(0.62f, 0.42f, 1.0f, 0.35f + chargeRatio * 0.35f));
+		DrawCircle(lens, orbRadius, new Color(0.72f, 0.98f, 1.0f, 0.80f));
+		DrawCircle(lens, orbRadius * 0.5f, Colors.White);
+	}
+
+	private void DrawSightline(Vector2 lens, Vector2 dir, bool locked, int index)
+	{
+		Color sightCol;
+		if (locked)
+		{
+			sightCol = ((int)(_time * 36.0f) % 2 == 0)
+				? new Color(1.0f, 0.35f, 0.72f, 0.95f)
+				: new Color(1.0f, 0.95f, 0.55f, 0.95f);
+		}
+		else if (_pattern == AttackPattern.PrismFan)
+		{
+			Color s = PrismSpectrum[index % PrismSpectrum.Length];
+			sightCol = new Color(s.R, s.G, s.B, 0.55f);
+		}
+		else
+		{
+			sightCol = new Color(0.55f, 0.95f, 1.0f, 0.45f);
+		}
+
+		DrawLine(lens, lens + dir * BeamLength, sightCol, locked ? 1.8f : 1.0f);
+	}
+
+	private void DrawPrismBeam(Vector2 lens, Vector2 dir, float fade, float halfWidth, Color outerColor)
+	{
+		float pulse = 0.88f + 0.12f * Mathf.Sin(_time * 54.0f);
+		Vector2 beamEnd = lens + dir * BeamLength;
+		Vector2 perp = new Vector2(-dir.Y, dir.X);
+
+		DrawLine(lens, beamEnd, new Color(outerColor.R, outerColor.G, outerColor.B, 0.48f * fade), halfWidth * 2.15f * pulse);
+		DrawLine(lens + perp * 2.4f, beamEnd + perp * 2.4f, new Color(1.0f, 0.35f, 0.72f, 0.62f * fade), 3.2f * pulse);
+		DrawLine(lens - perp * 2.4f, beamEnd - perp * 2.4f, new Color(0.32f, 0.95f, 1.0f, 0.72f * fade), 3.2f * pulse);
+		DrawLine(lens, beamEnd, new Color(0.85f, 0.98f, 1.0f, 0.92f * fade), halfWidth * 1.05f * pulse);
+		DrawLine(lens, beamEnd, new Color(1.0f, 1.0f, 1.0f, fade), 3.8f * pulse);
+	}
+
+	private void DrawLensBurst(Vector2 lens, float fade, float radius)
+	{
+		float pulse = 0.88f + 0.12f * Mathf.Sin(_time * 54.0f);
+		DrawCircle(lens, radius * pulse, new Color(0.75f, 0.95f, 1.0f, 0.75f * fade));
+		DrawCircle(lens, radius * 0.55f * pulse, new Color(1.0f, 1.0f, 1.0f, fade));
+	}
+}

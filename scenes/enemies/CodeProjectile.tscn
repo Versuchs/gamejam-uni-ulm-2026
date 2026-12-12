@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/enemies/CodeProjectile.cs" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="2_hit"]
+[ext_resource type="FontFile" uid="uid://cnlj5g56ybhd7" path="res://assets/fonts/PeaberryDoublespace.ttf" id="3_font"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_code"]
+size = Vector2(54, 8)
+
+[node name="CodeProjectile" type="Area2D"]
+z_index = 6
+monitorable = false
+script = ExtResource("1_script")
+HitEffectScene = ExtResource("2_hit")
+
+[node name="CodeLabel" type="Label" parent="."]
+offset_left = -28.0
+offset_top = -5.0
+offset_right = 28.0
+offset_bottom = 5.0
+theme_override_colors/font_outline_color = Color(0.05, 0.04, 0.1, 0.98)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 5
+text = "doesDamage=true"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_code")

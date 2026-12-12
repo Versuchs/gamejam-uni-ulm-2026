@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/enemies/FirewallEnemy.cs" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/enemies/firewall.png" id="2_tex"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/FlameWallWave.tscn" id="3_wave"]
+[ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="4_hit"]
+[ext_resource type="FontFile" uid="uid://cnlj5g56ybhd7" path="res://assets/fonts/PeaberryDoublespace.ttf" id="5_font"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(18, 80)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_contact"]
+size = Vector2(24, 84)
+
+[node name="FirewallEnemy" type="CharacterBody2D"]
+script = ExtResource("1_script")
+EnemyTexture = ExtResource("2_tex")
+SpriteOffset = Vector2(0, -13)
+MaxHp = 48
+ContactDamage = 1
+DetectionRange = 280.0
+ReceivesKnockback = false
+HitEffectScene = ExtResource("4_hit")
+SegmentCount = 4
+HpPerSegment = 12
+SegmentHeight = 20.0
+FlameWallScene = ExtResource("3_wave")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(0, -13)
+texture_filter = 1
+texture = ExtResource("2_tex")
+
+[node name="SegmentStack" type="Node2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -40)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="ContactHitbox" type="Area2D" parent="."]
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitbox"]
+position = Vector2(0, -40)
+shape = SubResource("RectangleShape2D_contact")
+
+[node name="HpBarBg" type="ColorRect" parent="."]
+visible = false
+offset_left = -8.0
+offset_top = -90.0
+offset_right = 8.0
+offset_bottom = -88.0
+color = Color(0.12, 0.1, 0.18, 0.9)
+
+[node name="HpBarFill" type="ColorRect" parent="HpBarBg"]
+offset_right = 16.0
+offset_bottom = 2.0
+color = Color(1, 0.52, 0.18, 1)
+
+[node name="BossHud" type="CanvasLayer" parent="."]
+layer = 12
+visible = false
+
+[node name="BarRoot" type="Control" parent="BossHud"]
+layout_mode = 3
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -155.0
+offset_top = -34.0
+offset_right = 155.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="NameLabel" type="Label" parent="BossHud/BarRoot"]
+layout_mode = 0
+offset_right = 310.0
+offset_bottom = 12.0
+theme_override_colors/font_color = Color(1, 0.88, 0.72, 1)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 8
+text = "FIREWALL BOSS  [4/4 SEGMENTE]"
+horizontal_alignment = 1
+
+[node name="HpBg" type="ColorRect" parent="BossHud/BarRoot"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 14.0
+offset_right = 300.0
+offset_bottom = 24.0
+color = Color(0.14, 0.08, 0.12, 0.92)
+
+[node name="HpFill" type="ColorRect" parent="BossHud/BarRoot/HpBg"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 288.0
+offset_bottom = 8.0
+color = Color(0.98, 0.52, 0.18, 1)

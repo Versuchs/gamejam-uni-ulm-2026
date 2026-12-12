@@ -1,0 +1,811 @@
+using Godot;
+using System.Collections.Generic;
+
+[Tool]
+public partial class FirewallEnemy : EnemyBase
+{
+	public override EnemyType EnemyKind => EnemyType.Firewall;
+
+	private enum FirewallAttackType
+	{
+		FlameWaves = 0,
+		FireRain = 1,
+		DeployMiniFirewalls = 2
+	}
+
+	private int _segmentCount = 4;
+	private float _segmentHeight = 20.0f;
+
+	[ExportGroup("Firewall Boss Segments")]
+	[Export]
+	public int SegmentCount
+	{
+		get => _segmentCount;
+		set
+		{
+			_segmentCount = Mathf.Clamp(value, 1, 8);
+			RebuildSegmentVisuals(_segmentCount);
+		}
+	}
+
+	[Export] public int HpPerSegment { get; set; } = 12;
+
+	[Export]
+	public float SegmentHeight
+	{
+		get => _segmentHeight;
+		set
+		{
+			_segmentHeight = Mathf.Max(10.0f, value);
+			RebuildSegmentVisuals(ActiveSegments > 0 ? ActiveSegments : _segmentCount);
+		}
+	}
+
+	[ExportGroup("Flame Wall Waves")]
+	[Export] public float AttackCooldown { get; set; } = 2.05f;
+	[Export] public float WaveChargeDuration { get; set; } = 0.50f;
+	[Export] public float WaveSpacingSeconds { get; set; } = 0.44f;
+	[Export] public int WallsPerWave { get; set; } = 3;
+	[Export] public float WaveSpeed { get; set; } = 132.0f;
+	[Export] public float WaveRange { get; set; } = 290.0f;
+	[Export] public int WaveDamage { get; set; } = 1;
+	[Export] public PackedScene FlameWallScene { get; set; }
+
+	[ExportGroup("Fire Rain Attack")]
+	[Export] public float RainChargeDuration { get; set; } = 0.65f;
+	[Export] public int MeteorsPerRain { get; set; } = 7;
+	[Export] public float MeteorSpawnInterval { get; set; } = 0.22f;
+	[Export] public float MeteorWarningDuration { get; set; } = 0.68f;
+	[Export] public float RainSpreadHalfWidth { get; set; } = 135.0f;
+	[Export] public int MeteorDamage { get; set; } = 1;
+
+	[ExportGroup("Mini-Firewall Turrets")]
+	[Export] public float MiniDeployChargeDuration { get; set; } = 0.55f;
+	[Export] public int MinisPerNormalStage { get; set; } = 1;
+	[Export] public int MinisInFinalStage { get; set; } = 2;
+	[Export] public float MiniSpawnMinDist { get; set; } = 48.0f;
+	[Export] public float MiniSpawnMaxDist { get; set; } = 138.0f;
+
+	public int ActiveSegments { get; private set; }
+	public bool IsOverheated => ActiveSegments > 0 && ActiveSegments <= Mathf.Max(1, _segmentCount / 2);
+	public bool IsFinalStage => ActiveSegments <= 1;
+	private int StageMiniLimit => IsFinalStage ? Mathf.Max(1, MinisInFinalStage) : Mathf.Max(1, MinisPerNormalStage);
+
+	private Node2D _segmentStack;
+	private CollisionShape2D _bodyShape;
+	private CollisionShape2D _contactShape;
+	private CanvasLayer _bossHud;
+	private Label _bossNameLabel;
+	private ColorRect _bossHpFill;
+	private float _bossHpFullWidth;
+
+	private readonly List<Sprite2D> _segmentSprites = new();
+	private readonly List<MiniFirewallTurret> _activeMiniFirewalls = new();
+	private readonly Queue<(float delay, float dirX, float speed)> _pendingWalls = new();
+	private readonly Queue<(float delay, float targetX)> _pendingMeteors = new();
+
+	private bool _bossActivated;
+	private float _attackTimer;
+	private float _chargeTimer;
+	private bool _isCharging;
+	private FirewallAttackType _chargingAttack = FirewallAttackType.FlameWaves;
+	private int _sameAttackStreak;
+	private float _pendingDir = -1.0f;
+	private float _rumbleTimer;
+	private float _animTime;
+	private int _salvoIndex;
+	private int _minisDeployedThisStage;
+
+	public override void _Ready()
+	{
+		MaxHp = Mathf.Max(1, _segmentCount * Mathf.Max(1, HpPerSegment));
+		ActiveSegments = _segmentCount;
+		base._Ready();
+
+		if (Engine.IsEditorHint())
+		{
+			RebuildSegmentVisuals(_segmentCount);
+		}
+	}
+
+	protected override void OnEnemyReady()
+	{
+		ReceivesKnockback = false;
+		MaxHp = Mathf.Max(1, _segmentCount * Mathf.Max(1, HpPerSegment));
+		CurrentHp = MaxHp;
+		ActiveSegments = _segmentCount;
+		_minisDeployedThisStage = 0;
+
+		_segmentStack = GetNodeOrNull<Node2D>("SegmentStack");
+		_bodyShape = GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
+		_contactShape = GetNodeOrNull<CollisionShape2D>("ContactHitbox/CollisionShape2D");
+		_bossHud = GetNodeOrNull<CanvasLayer>("BossHud");
+		_bossNameLabel = GetNodeOrNull<Label>("BossHud/BarRoot/NameLabel");
+		_bossHpFill = GetNodeOrNull<ColorRect>("BossHud/BarRoot/HpBg/HpFill");
+
+		if (_bossHpFill != null)
+		{
+			_bossHpFullWidth = _bossHpFill.Size.X;
+		}
+		if (_bossHud != null)
+		{
+			_bossHud.Visible = false;
+		}
+
+		if (Sprite != null)
+		{
+			Sprite.Visible = false;
+		}
+
+		FlameWallScene ??= GD.Load<PackedScene>("res://scenes/enemies/FlameWallWave.tscn");
+		RebuildSegmentVisuals(ActiveSegments);
+		UpdateCollisionHeight();
+		UpdateBossHud();
+
+		_attackTimer = 0.85f;
+	}
+
+	public override void TakeDamage(int amount, Vector2 hitDirection)
+	{
+		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
+		{
+			return;
+		}
+
+		int prevSegments = ActiveSegments;
+		_bossActivated = true;
+		if (_bossHud != null)
+		{
+			_bossHud.Visible = true;
+		}
+
+		base.TakeDamage(amount, hitDirection);
+
+		if (CurrentHp > 0)
+		{
+			int newSegments = Mathf.Clamp(Mathf.CeilToInt((float)CurrentHp / Mathf.Max(1, HpPerSegment)), 1, _segmentCount);
+			if (newSegments < prevSegments)
+			{
+				for (int s = newSegments; s < prevSegments; s++)
+				{
+					Vector2 burstPos = GlobalPosition + new Vector2(0.0f, -(s * _segmentHeight + _segmentHeight * 0.5f));
+					SpawnSegmentBreakBurst(burstPos);
+				}
+
+				ActiveSegments = newSegments;
+				_minisDeployedThisStage = 0;
+				_rumbleTimer = 0.32f;
+				RebuildSegmentVisuals(ActiveSegments);
+				UpdateCollisionHeight();
+
+				// Stage transition: place the stage's mini-firewall(s) (max 1 per stage, 2 in the final stage)
+				Node2D activePlayer = GetActivePlayer();
+				if (activePlayer != null)
+				{
+					DeployMiniFirewalls(activePlayer, StageMiniLimit);
+				}
+			}
+
+			UpdateBossHud();
+		}
+	}
+
+	protected override void Die(Vector2 hitDirection)
+	{
+		// Destroy any remaining mini-firewalls placed by this boss
+		foreach (MiniFirewallTurret turret in _activeMiniFirewalls)
+		{
+			if (GodotObject.IsInstanceValid(turret))
+			{
+				turret.ForceDestroy();
+			}
+		}
+		_activeMiniFirewalls.Clear();
+
+		for (int i = 0; i < 3; i++)
+		{
+			Vector2 offset = new Vector2((float)GD.RandRange(-10.0, 10.0), -10.0f - i * 10.0f);
+			SpawnSegmentBreakBurst(GlobalPosition + offset);
+		}
+
+		if (_bossHud != null)
+		{
+			_bossHud.Visible = false;
+		}
+
+		base.Die(hitDirection);
+	}
+
+	protected override void OnEnemyPhysicsProcess(float dt)
+	{
+		_animTime += dt;
+
+		Vector2 vel = Velocity;
+		if (!IsOnFloor())
+		{
+			vel.Y += Gravity * dt;
+		}
+		vel.X = 0.0f;
+		Velocity = vel;
+		MoveAndSlide();
+
+		DrainPendingWalls(dt);
+		DrainPendingMeteors(dt);
+
+		Node2D player = GetActivePlayer();
+		if (player == null)
+		{
+			return;
+		}
+
+		float dist = GlobalPosition.DistanceTo(player.GlobalPosition);
+		if (dist <= DetectionRange)
+		{
+			_bossActivated = true;
+			if (_bossHud != null)
+			{
+				_bossHud.Visible = true;
+			}
+		}
+
+		if (!_bossActivated || dist > DetectionRange * 1.45f)
+		{
+			if (_bossHud != null && dist > DetectionRange * 1.65f)
+			{
+				_bossHud.Visible = false;
+			}
+			return;
+		}
+
+		if (_isCharging)
+		{
+			_chargeTimer -= dt;
+			if (_chargeTimer <= 0.0f)
+			{
+				_isCharging = false;
+				if (_chargingAttack == FirewallAttackType.FlameWaves)
+				{
+					QueueFlameWallSalvo(_pendingDir);
+				}
+				else if (_chargingAttack == FirewallAttackType.FireRain)
+				{
+					QueueFireRain(player);
+				}
+				else
+				{
+					DeployMiniFirewalls(player, StageMiniLimit);
+				}
+
+				float baseCooldown = IsOverheated ? AttackCooldown * 0.78f : AttackCooldown;
+				_attackTimer = baseCooldown * (float)GD.RandRange(0.82, 1.15);
+			}
+		}
+		else if (_pendingWalls.Count == 0 && _pendingMeteors.Count == 0)
+		{
+			_attackTimer -= dt;
+			if (_attackTimer <= 0.0f)
+			{
+				_isCharging = true;
+				FirewallAttackType chosen = ChooseNextAttack(dist);
+				if (chosen == _chargingAttack)
+				{
+					_sameAttackStreak++;
+				}
+				else
+				{
+					_sameAttackStreak = 1;
+				}
+				_chargingAttack = chosen;
+				_pendingDir = player.GlobalPosition.X >= GlobalPosition.X ? 1.0f : -1.0f;
+				float baseDur = _chargingAttack switch
+				{
+					FirewallAttackType.FireRain => RainChargeDuration,
+					FirewallAttackType.DeployMiniFirewalls => MiniDeployChargeDuration,
+					_ => WaveChargeDuration
+				};
+				_chargeTimer = IsOverheated ? baseDur * 0.82f : baseDur;
+			}
+		}
+	}
+
+	protected override void OnEnemyProcess(float dt)
+	{
+		if (_rumbleTimer > 0.0f)
+		{
+			_rumbleTimer = Mathf.Max(0.0f, _rumbleTimer - dt);
+		}
+
+		if (_segmentStack != null)
+		{
+			float shakeX = (_rumbleTimer > 0.0f || (_isCharging && _chargingAttack == FirewallAttackType.FireRain))
+				? (((int)(_animTime * 60.0f) % 2 == 0 ? 1.0f : -1.0f) * (_rumbleTimer > 0.0f ? 2.4f : 1.0f))
+				: 0.0f;
+			_segmentStack.Position = new Vector2(shakeX, 0.0f);
+		}
+
+		Color segMod = Colors.White;
+		if (HitFlashTimer > 0.0f)
+		{
+			segMod = new Color(2.2f, 1.45f, 1.8f, 1.0f);
+		}
+		else if (_isCharging)
+		{
+			float pulse = 0.5f + 0.5f * Mathf.Sin(_animTime * 28.0f);
+			segMod = _chargingAttack == FirewallAttackType.FireRain
+				? new Color(1.65f, 0.72f + pulse * 0.50f, 0.35f, 1.0f)
+				: new Color(1.55f, 0.90f + pulse * 0.35f, 0.55f, 1.0f);
+		}
+		else if (IsOverheated)
+		{
+			segMod = new Color(1.25f, 0.85f, 0.78f, 1.0f);
+		}
+
+		for (int i = 0; i < _segmentSprites.Count; i++)
+		{
+			if (GodotObject.IsInstanceValid(_segmentSprites[i]))
+			{
+				_segmentSprites[i].Modulate = segMod;
+			}
+		}
+
+		QueueRedraw();
+	}
+
+	private void DrainPendingWalls(float dt)
+	{
+		if (_pendingWalls.Count == 0)
+		{
+			return;
+		}
+
+		var items = _pendingWalls.ToArray();
+		items[0].delay -= dt;
+		if (items[0].delay <= 0.0f)
+		{
+			_pendingWalls.Dequeue();
+			SpawnFlameWall(items[0].dirX, items[0].speed);
+		}
+		else
+		{
+			_pendingWalls.Clear();
+			foreach (var item in items)
+			{
+				_pendingWalls.Enqueue(item);
+			}
+		}
+	}
+
+	private void DrainPendingMeteors(float dt)
+	{
+		if (_pendingMeteors.Count == 0)
+		{
+			return;
+		}
+
+		var items = _pendingMeteors.ToArray();
+		items[0].delay -= dt;
+		if (items[0].delay <= 0.0f)
+		{
+			_pendingMeteors.Dequeue();
+			SpawnFireRainMeteor(items[0].targetX);
+		}
+		else
+		{
+			_pendingMeteors.Clear();
+			foreach (var item in items)
+			{
+				_pendingMeteors.Enqueue(item);
+			}
+		}
+	}
+
+	private void QueueFlameWallSalvo(float dirX)
+	{
+		_salvoIndex++;
+		int count = IsOverheated ? Mathf.Max(4, WallsPerWave + 1) : WallsPerWave;
+		float speed = IsOverheated ? WaveSpeed * 1.18f : WaveSpeed;
+		float spacing = IsOverheated ? WaveSpacingSeconds * 0.86f : WaveSpacingSeconds;
+
+		for (int i = 0; i < count; i++)
+		{
+			float wallSpeed = speed + (i % 2 == 1 ? 14.0f : 0.0f);
+			float delay = i == 0 ? 0.0f : spacing;
+			_pendingWalls.Enqueue((delay, dirX, wallSpeed));
+
+			if (_salvoIndex % 2 == 0 && i == 0)
+			{
+				SpawnFlameWall(-dirX, speed * 0.95f);
+			}
+		}
+	}
+
+	private void QueueFireRain(Node2D player)
+	{
+		int count = IsOverheated ? MeteorsPerRain + 3 : MeteorsPerRain;
+		float interval = IsOverheated ? MeteorSpawnInterval * 0.82f : MeteorSpawnInterval;
+		float centerX = player.GlobalPosition.X;
+
+		for (int i = 0; i < count; i++)
+		{
+			float targetX;
+			if (i % 3 == 0)
+			{
+				// Every 3rd meteor targets near the player's current horizontal zone (with slight spread)
+				Node2D livePlayer = GetActivePlayer();
+				float px = livePlayer != null ? livePlayer.GlobalPosition.X : centerX;
+				targetX = px + (float)GD.RandRange(-24.0, 24.0);
+			}
+			else
+			{
+				targetX = centerX + (float)GD.RandRange(-RainSpreadHalfWidth, RainSpreadHalfWidth);
+			}
+
+			// Avoid dropping directly inside the Firewall tower itself
+			if (Mathf.Abs(targetX - GlobalPosition.X) < 18.0f)
+			{
+				targetX += targetX >= GlobalPosition.X ? 22.0f : -22.0f;
+			}
+
+			_pendingMeteors.Enqueue((i == 0 ? 0.0f : interval, targetX));
+		}
+	}
+
+	private void SpawnFireRainMeteor(float targetX)
+	{
+		Node worldParent = GetParent() ?? GetTree().Root;
+		if (worldParent == null)
+		{
+			return;
+		}
+
+		// Raycast straight down to snap the warning shadow cleanly onto the actual floor surface
+		float groundY = ResolveGroundY(targetX);
+
+		var meteor = new FireRainMeteor();
+		float warnDur = IsOverheated ? MeteorWarningDuration * 0.88f : MeteorWarningDuration;
+		meteor.Initialize(MeteorDamage, warnDur);
+		worldParent.AddChild(meteor);
+		meteor.GlobalPosition = new Vector2(targetX, groundY);
+	}
+
+	private FirewallAttackType ChooseNextAttack(float distToPlayer)
+	{
+		PruneMiniFirewalls();
+		int limit = StageMiniLimit;
+		bool canDeployMini = _minisDeployedThisStage < limit && _activeMiniFirewalls.Count < limit;
+
+		List<FirewallAttackType> pool = new()
+		{
+			FirewallAttackType.FlameWaves,
+			FirewallAttackType.FireRain
+		};
+
+		if (distToPlayer < 95.0f)
+		{
+			pool.Add(FirewallAttackType.FlameWaves);
+		}
+		else
+		{
+			pool.Add(FirewallAttackType.FireRain);
+		}
+
+		if (canDeployMini)
+		{
+			pool.Add(FirewallAttackType.DeployMiniFirewalls);
+			if (_activeMiniFirewalls.Count == 0)
+			{
+				// Prioritize placing mini-firewalls when the current stage hasn't deployed yet
+				pool.Add(FirewallAttackType.DeployMiniFirewalls);
+			}
+		}
+
+		// Avoid repeating the exact same attack more than twice in a row
+		if (_sameAttackStreak >= 2)
+		{
+			pool.RemoveAll(a => a == _chargingAttack);
+			if (pool.Count == 0)
+			{
+				pool.Add(FirewallAttackType.FlameWaves);
+			}
+		}
+
+		return pool[(int)(GD.Randi() % pool.Count)];
+	}
+
+	private void PruneMiniFirewalls()
+	{
+		for (int i = _activeMiniFirewalls.Count - 1; i >= 0; i--)
+		{
+			if (!GodotObject.IsInstanceValid(_activeMiniFirewalls[i]))
+			{
+				_activeMiniFirewalls.RemoveAt(i);
+			}
+		}
+	}
+
+	private void DeployMiniFirewalls(Node2D player, int count)
+	{
+		PruneMiniFirewalls();
+		Node worldParent = GetParent() ?? GetTree().Root;
+		if (worldParent == null)
+		{
+			return;
+		}
+
+		int limit = StageMiniLimit;
+		float sideSign = player.GlobalPosition.X >= GlobalPosition.X ? 1.0f : -1.0f;
+		Texture2D tex = EnemyTexture ?? Sprite?.Texture;
+
+		for (int i = 0; i < count; i++)
+		{
+			if (_minisDeployedThisStage >= limit || _activeMiniFirewalls.Count >= limit)
+			{
+				break;
+			}
+
+			// Pick a grounded arena spot away from the boss tower and not right on top of the player
+			float chosenX = GlobalPosition.X + sideSign * (float)GD.RandRange(MiniSpawnMinDist, MiniSpawnMaxDist);
+			for (int attempt = 0; attempt < 6; attempt++)
+			{
+				float dist = (float)GD.RandRange(MiniSpawnMinDist, MiniSpawnMaxDist);
+				float dir = (i == 1 && GD.Randf() < 0.45f) ? -sideSign : sideSign;
+				float candidateX = GlobalPosition.X + dir * dist;
+
+				bool tooCloseToPlayer = Mathf.Abs(candidateX - player.GlobalPosition.X) < 26.0f;
+				bool tooCloseToTurret = false;
+				foreach (MiniFirewallTurret existing in _activeMiniFirewalls)
+				{
+					if (GodotObject.IsInstanceValid(existing) && Mathf.Abs(existing.GlobalPosition.X - candidateX) < 34.0f)
+					{
+						tooCloseToTurret = true;
+						break;
+					}
+				}
+
+				if (!tooCloseToPlayer && !tooCloseToTurret)
+				{
+					chosenX = candidateX;
+					break;
+				}
+			}
+
+			float groundY = ResolveGroundY(chosenX);
+			// Each mini-firewall locks onto ONE direction pointing toward the player at placement time
+			float shootDirX = player.GlobalPosition.X >= chosenX ? 1.0f : -1.0f;
+
+			var turret = new MiniFirewallTurret();
+			turret.Initialize(shootDirX, tex, IsOverheated);
+			worldParent.AddChild(turret);
+			turret.GlobalPosition = new Vector2(chosenX, groundY);
+			_activeMiniFirewalls.Add(turret);
+			_minisDeployedThisStage++;
+		}
+	}
+
+	private float ResolveGroundY(float x)
+	{
+		PhysicsDirectSpaceState2D space = GetWorld2D()?.DirectSpaceState;
+		if (space != null)
+		{
+			// Exclude self, all players, and all enemies so the shadow ALWAYS lands on solid terrain,
+			// never floating on top of the player's hitbox!
+			var exclude = new Godot.Collections.Array<Rid> { GetRid() };
+			foreach (Node n in GetTree().GetNodesInGroup("player"))
+			{
+				if (n is CollisionObject2D co) exclude.Add(co.GetRid());
+			}
+			foreach (Node n in GetTree().GetNodesInGroup("enemy"))
+			{
+				if (n is CollisionObject2D co) exclude.Add(co.GetRid());
+			}
+
+			Vector2 from = new Vector2(x, GlobalPosition.Y - 120.0f);
+			Vector2 to = new Vector2(x, GlobalPosition.Y + 120.0f);
+			var query = PhysicsRayQueryParameters2D.Create(from, to, 1);
+			query.Exclude = exclude;
+			query.CollideWithAreas = false;
+			query.CollideWithBodies = true;
+
+			for (int step = 0; step < 4; step++)
+			{
+				var hit = space.IntersectRay(query);
+				if (hit.Count == 0)
+				{
+					break;
+				}
+
+				if (hit.TryGetValue("collider", out Variant colVar) && colVar.AsGodotObject() is Node colNode)
+				{
+					if (colNode.IsInGroup("player") || colNode.IsInGroup("enemy") || colNode is CharacterBody2D)
+					{
+						if (colNode is CollisionObject2D skipCo)
+						{
+							exclude.Add(skipCo.GetRid());
+							query.Exclude = exclude;
+							continue;
+						}
+					}
+				}
+
+				if (hit.TryGetValue("position", out Variant posVar))
+				{
+					return posVar.AsVector2().Y;
+				}
+				break;
+			}
+		}
+
+		return GlobalPosition.Y;
+	}
+
+	private void SpawnFlameWall(float dirX, float speed)
+	{
+		if (FlameWallScene == null)
+		{
+			return;
+		}
+
+		Node worldParent = GetParent() ?? GetTree().Root;
+		if (worldParent == null)
+		{
+			return;
+		}
+
+		var wave = FlameWallScene.Instantiate<FlameWallWave>();
+		wave.Initialize(dirX, speed, WaveDamage, WaveRange);
+		worldParent.AddChild(wave);
+		wave.GlobalPosition = GlobalPosition + new Vector2(dirX * 14.0f, -1.0f);
+	}
+
+	private void SpawnSegmentBreakBurst(Vector2 worldPos)
+	{
+		if (HitEffectScene == null)
+		{
+			return;
+		}
+
+		Node worldParent = GetParent() ?? GetTree().Root;
+		if (worldParent == null)
+		{
+			return;
+		}
+
+		var burst = HitEffectScene.Instantiate<HitEffect>();
+		burst.Initialize(Vector2.Up, 1.55f);
+		burst.Modulate = new Color(1.0f, 0.58f, 0.22f, 1.0f);
+		worldParent.AddChild(burst);
+		burst.GlobalPosition = worldPos;
+	}
+
+	protected override void ApplySpriteVisuals()
+	{
+		base.ApplySpriteVisuals();
+		RebuildSegmentVisuals(ActiveSegments > 0 ? ActiveSegments : _segmentCount);
+	}
+
+	private void RebuildSegmentVisuals(int visibleCount)
+	{
+		if (!IsInsideTree())
+		{
+			return;
+		}
+
+		_segmentStack ??= GetNodeOrNull<Node2D>("SegmentStack");
+		if (_segmentStack == null)
+		{
+			return;
+		}
+
+		foreach (Node child in _segmentStack.GetChildren())
+		{
+			child.QueueFree();
+		}
+		_segmentSprites.Clear();
+
+		Texture2D tex = EnemyTexture ?? Sprite?.Texture;
+		int count = Mathf.Clamp(visibleCount, 1, _segmentCount);
+
+		for (int i = 0; i < count; i++)
+		{
+			var seg = new Sprite2D
+			{
+				Texture = tex,
+				TextureFilter = TextureFilterEnum.Nearest,
+				Scale = SpriteScale,
+				Position = new Vector2(0.0f, -(i * _segmentHeight + _segmentHeight * 0.5f + 2.0f)),
+				ZIndex = i
+			};
+			_segmentStack.AddChild(seg);
+			_segmentSprites.Add(seg);
+		}
+	}
+
+	private void UpdateCollisionHeight()
+	{
+		float totalHeight = Mathf.Max(18.0f, ActiveSegments * _segmentHeight);
+		float centerY = -totalHeight * 0.5f;
+
+		if (_bodyShape != null && _bodyShape.Shape is RectangleShape2D bodyRect)
+		{
+			var copy = (RectangleShape2D)bodyRect.Duplicate();
+			copy.Size = new Vector2(18.0f, totalHeight);
+			_bodyShape.Shape = copy;
+			_bodyShape.Position = new Vector2(0.0f, centerY);
+		}
+
+		if (_contactShape != null && _contactShape.Shape is RectangleShape2D contactRect)
+		{
+			var copy = (RectangleShape2D)contactRect.Duplicate();
+			copy.Size = new Vector2(24.0f, totalHeight + 4.0f);
+			_contactShape.Shape = copy;
+			_contactShape.Position = new Vector2(0.0f, centerY - 2.0f);
+		}
+
+		if (HpBg != null)
+		{
+			HpBg.Position = new Vector2(-8.0f, -totalHeight - 10.0f);
+		}
+	}
+
+	private void UpdateBossHud()
+	{
+		if (_bossNameLabel != null)
+		{
+			string tag = IsOverheated ? " [OVERHEAT]" : "";
+			_bossNameLabel.Text = $"FIREWALL BOSS  [{ActiveSegments}/{_segmentCount} SEGMENTE]{tag}";
+		}
+
+		if (_bossHpFill != null)
+		{
+			float ratio = Mathf.Clamp((float)CurrentHp / Mathf.Max(1, MaxHp), 0.0f, 1.0f);
+			_bossHpFill.Size = new Vector2(_bossHpFullWidth * ratio, _bossHpFill.Size.Y);
+			_bossHpFill.Color = IsOverheated
+				? new Color(1.0f, 0.28f, 0.18f, 1.0f)
+				: new Color(0.98f, 0.52f, 0.18f, 1.0f);
+		}
+	}
+
+	public override void _Draw()
+	{
+		if (Engine.IsEditorHint() || !_isCharging)
+		{
+			return;
+		}
+
+		if (_chargingAttack == FirewallAttackType.FlameWaves)
+		{
+			float progress = 1.0f - Mathf.Clamp(_chargeTimer / Mathf.Max(0.01f, WaveChargeDuration), 0.0f, 1.0f);
+			Vector2 baseOrigin = new Vector2(_pendingDir * 12.0f, -6.0f);
+			DrawCircle(baseOrigin, 4.0f + progress * 8.0f, new Color(1.0f, 0.45f, 0.12f, 0.35f + progress * 0.45f));
+			DrawCircle(baseOrigin, 2.0f + progress * 3.5f, new Color(1.0f, 0.92f, 0.55f, 0.9f));
+		}
+		else if (_chargingAttack == FirewallAttackType.DeployMiniFirewalls)
+		{
+			// Fiery deployment ring pulsing around the tower base before summoning mini-firewalls
+			float progress = 1.0f - Mathf.Clamp(_chargeTimer / Mathf.Max(0.01f, MiniDeployChargeDuration), 0.0f, 1.0f);
+			float radius = 10.0f + progress * 24.0f;
+			DrawArc(new Vector2(0.0f, -6.0f), radius, 0.0f, Mathf.Tau, 24, new Color(1.0f, 0.55f, 0.14f, 0.85f * (1.0f - progress * 0.3f)), 2.2f);
+			DrawLine(new Vector2(0.0f, -12.0f), new Vector2(_pendingDir * (18.0f + progress * 22.0f), -4.0f), new Color(1.0f, 0.85f, 0.30f, 0.9f), 2.5f);
+		}
+		else
+		{
+			// Epic upward volcanic fire pillars launching into the sky to signal Fire Rain!
+			float progress = 1.0f - Mathf.Clamp(_chargeTimer / Mathf.Max(0.01f, RainChargeDuration), 0.0f, 1.0f);
+			float topY = -(ActiveSegments * _segmentHeight);
+			Vector2 topCenter = new Vector2(0.0f, topY);
+			float plumeHeight = 35.0f + progress * 95.0f;
+
+			DrawLine(topCenter, topCenter + new Vector2(0.0f, -plumeHeight), new Color(1.0f, 0.28f, 0.08f, 0.35f + progress * 0.45f), 14.0f);
+			DrawLine(topCenter, topCenter + new Vector2(0.0f, -plumeHeight * 0.85f), new Color(1.0f, 0.68f, 0.18f, 0.65f + progress * 0.30f), 8.0f);
+			DrawLine(topCenter, topCenter + new Vector2(0.0f, -plumeHeight * 0.65f), new Color(1.0f, 0.96f, 0.68f, 0.9f), 3.5f);
+
+			// Rising sparks shooting off the tower top
+			for (int i = -2; i <= 2; i++)
+			{
+				float sx = i * 4.5f + Mathf.Sin(_animTime * 22.0f + i) * 2.5f;
+				float sy = topY - (progress * 85.0f + Mathf.Abs(i) * 12.0f);
+				DrawCircle(new Vector2(sx, sy), 2.0f, new Color(1.0f, 0.82f, 0.30f, 0.9f));
+			}
+		}
+	}
+}

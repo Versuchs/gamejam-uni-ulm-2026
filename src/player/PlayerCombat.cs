@@ -37,7 +37,6 @@ public partial class PlayerCombat : Node2D
 	[ExportGroup("Visual Feedback")]
 	[Export] public float MouthFlashDuration { get; set; } = 0.08f;
 	[Export] public NodePath PlayerSpritePath { get; set; } = "../Animation";
-	[Export] public bool EnableModeToggleKey { get; set; } = true;
 
 	private CharacterBody2D _playerBody;
 	private AnimatedSprite2D _playerSprite;
@@ -64,19 +63,7 @@ public partial class PlayerCombat : Node2D
 
 		ProjectileScene ??= GD.Load<PackedScene>(DefaultProjectileScenePath);
 		MeleeAttackScene ??= GD.Load<PackedScene>(DefaultMeleeScenePath);
-	}
-
-	public override void _UnhandledKeyInput(InputEvent @event)
-	{
-		if (!CombatEnabled || !EnableModeToggleKey)
-		{
-			return;
-		}
-
-		if (@event is InputEventKey keyEvent && keyEvent.Pressed && !keyEvent.Echo && keyEvent.Keycode == Key.Q)
-		{
-			ToggleAttackMode();
-		}
+		CurrentAttackMode = AttackMode.Ranged;
 	}
 
 	public override void _PhysicsProcess(double delta)
