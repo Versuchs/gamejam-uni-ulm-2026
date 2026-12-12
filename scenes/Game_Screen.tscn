@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://efj0qqb4cycf"]
 
+[ext_resource type="Script" uid="uid://qmctqfpxm0og" path="res://src/GameScreen.cs" id="1_game"]
+
 [node name="GameScreen" type="Control" unique_id=851038520]
 layout_mode = 3
 anchors_preset = 15
@@ -7,9 +9,105 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("1_game")
 
-[node name="Label" type="Label" parent="." unique_id=1981660768]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 32.0
-text = "GameSCreen"
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1480642718]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Levels" type="GridContainer" parent="." unique_id=1502569799]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = -44.0
+offset_right = 150.0
+offset_bottom = 44.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/h_separation = 24
+columns = 2
+
+[node name="Level1" type="Button" parent="Levels" unique_id=966022981]
+custom_minimum_size = Vector2(144, 0)
+layout_mode = 2
+text = "Level 1"
+
+[node name="Time1" type="Label" parent="Levels" unique_id=1387203028]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Level2" type="Button" parent="Levels" unique_id=239974436]
+custom_minimum_size = Vector2(144, 0)
+layout_mode = 2
+text = "Level 2"
+
+[node name="Time2" type="Label" parent="Levels" unique_id=332132663]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Level3" type="Button" parent="Levels" unique_id=1382253410]
+custom_minimum_size = Vector2(144, 0)
+layout_mode = 2
+text = "Level 3"
+
+[node name="Time3" type="Label" parent="Levels" unique_id=1025604417]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Level4" type="Button" parent="Levels" unique_id=988989873]
+custom_minimum_size = Vector2(144, 0)
+layout_mode = 2
+text = "Level 4"
+
+[node name="Time4" type="Label" parent="Levels" unique_id=392586063]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Level5" type="Button" parent="Levels" unique_id=658377018]
+custom_minimum_size = Vector2(144, 0)
+layout_mode = 2
+text = "Level 5"
+
+[node name="Time5" type="Label" parent="Levels" unique_id=756972598]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Button" type="Button" parent="." unique_id=1653630745]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -42.0
+offset_right = 96.0
+grow_vertical = 0
+text = "back"
+
+[connection signal="pressed" from="Button" to="." method="_on_button_pressed"]
