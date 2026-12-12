@@ -1,75 +1,173 @@
 using Godot;
-using System;
 
 public partial class PlayerMovement : CharacterBody2D
 {
-	public float targetSpeed = 150.0f;
-	public float acceleration = 100.0f;
-	public float deceleration = 800.0f;
-	public float jumpSpeed = -200.0f;
-	public float gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
+	[ExportGroup("Horizontal Movement")]
+	[Export] public float TargetSpeed { get; set; } = 165.0f;
+	[Export] public float GroundAcceleration { get; set; } = 950.0f;
+	[Export] public float GroundDeceleration { get; set; } = 1100.0f;
+	[Export] public float TurnAcceleration { get; set; } = 1650.0f;
+	[Export] public float AirAcceleration { get; set; } = 650.0f;
+	[Export] public float AirDeceleration { get; set; } = 320.0f;
+	[Export] public float AirTurnAcceleration { get; set; } = 950.0f;
 
-	private Sprite2D _idleSprite;
+	[ExportGroup("Jumping & Gravity")]
+	[Export] public float JumpSpeed { get; set; } = -310.0f;
+	[Export] public float JumpCutMultiplier { get; set; } = 0.5f;
+	[Export] public float CoyoteTime { get; set; } = 0.10f;
+	[Export] public float JumpBufferTime { get; set; } = 0.12f;
+	[Export] public float FallGravityMultiplier { get; set; } = 1.35f;
+	[Export] public float ApexGravityMultiplier { get; set; } = 0.65f;
+	[Export] public float ApexVelocityThreshold { get; set; } = 45.0f;
+	[Export] public float MaxFallSpeed { get; set; } = 460.0f;
+
+	private float _gravity;
+	private float _coyoteTimer;
+	private float _jumpBufferTimer;
+	private bool _wasOnFloor;
+
 	private AnimatedSprite2D _sprite;
-	private AnimatedSprite2D _jumpSprite;
 
 	public override void _Ready()
 	{
+		_gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
 		_sprite = GetNode<AnimatedSprite2D>("Animation");
-
 	}
-    public override void _PhysicsProcess(double delta)
-    {
-        Vector2 velocity = Velocity;
 
-		if (!IsOnFloor())
+	public override void _PhysicsProcess(double delta)
+	{
+		float dt = (float)delta;
+		Vector2 velocity = Velocity;
+		bool onFloor = IsOnFloor();
+
+		// Coyote time & jump buffer
+		if (onFloor)
 		{
-			velocity.Y += gravity * (float)delta;
-		}
-
-		float inputDir = Input.GetAxis("left", "right");
-
-		if (inputDir != 0)
-		{
-			bool isTurning = Mathf.Sign(velocity.X) != Mathf.Sign(inputDir) && velocity.X != 0;
-			float rate = isTurning ? deceleration : acceleration;
-
-			velocity.X = Mathf.MoveToward(velocity.X, inputDir * targetSpeed, rate * (float)delta);
+			_coyoteTimer = CoyoteTime;
+			if (!_wasOnFloor && _sprite != null)
+			{
+				// Subtle landing squash
+				_sprite.Scale = new Vector2(1.14f, 0.88f);
+			}
 		}
 		else
 		{
-			velocity.X = Mathf.MoveToward(velocity.X, 0, deceleration * (float)delta);
+			_coyoteTimer = Mathf.Max(0.0f, _coyoteTimer - dt);
 		}
 
-		if(Input.IsActionPressed("jump") && IsOnFloor())
+		if (Input.IsActionJustPressed("jump"))
 		{
-			velocity.Y = jumpSpeed;
+			_jumpBufferTimer = JumpBufferTime;
+		}
+		else
+		{
+			_jumpBufferTimer = Mathf.Max(0.0f, _jumpBufferTimer - dt);
 		}
 
-		UpdateSpriteRenderer(velocity.X);
-        Velocity = velocity;
+		// Apply gravity with apex hang-time and snappier fall
+		if (!onFloor)
+		{
+			float gravityMult = 1.0f;
+			if (Mathf.Abs(velocity.Y) < ApexVelocityThreshold)
+			{
+				gravityMult = ApexGravityMultiplier;
+			}
+			else if (velocity.Y > 0.0f)
+			{
+				gravityMult = FallGravityMultiplier;
+			}
+
+			velocity.Y = Mathf.Min(velocity.Y + _gravity * gravityMult * dt, MaxFallSpeed);
+		}
+
+		// Execute buffered jump with coyote time support
+		if (_jumpBufferTimer > 0.0f && _coyoteTimer > 0.0f)
+		{
+			velocity.Y = JumpSpeed;
+			_coyoteTimer = 0.0f;
+			_jumpBufferTimer = 0.0f;
+
+			if (_sprite != null)
+			{
+				// Subtle jump stretch
+				_sprite.Scale = new Vector2(0.88f, 1.14f);
+			}
+		}
+
+		// Variable jump height when releasing jump early
+		if (Input.IsActionJustReleased("jump") && velocity.Y < 0.0f)
+		{
+			velocity.Y *= JumpCutMultiplier;
+		}
+
+		// Smooth horizontal movement (distinct ground & air feel)
+		float inputDir = Input.GetAxis("left", "right");
+		if (inputDir != 0.0f)
+		{
+			bool isTurning = !Mathf.IsZeroApprox(velocity.X) && Mathf.Sign(velocity.X) != Mathf.Sign(inputDir);
+			float rate;
+			if (onFloor)
+			{
+				rate = isTurning ? TurnAcceleration : GroundAcceleration;
+			}
+			else
+			{
+				rate = isTurning ? AirTurnAcceleration : AirAcceleration;
+			}
+
+			velocity.X = Mathf.MoveToward(velocity.X, inputDir * TargetSpeed, rate * dt);
+		}
+		else
+		{
+			float decel = onFloor ? GroundDeceleration : AirDeceleration;
+			velocity.X = Mathf.MoveToward(velocity.X, 0.0f, decel * dt);
+		}
+
+		Velocity = velocity;
 		MoveAndSlide();
-    }
 
-	public void UpdateSpriteRenderer(float velocityX)
+		UpdateSpriteRenderer(Velocity.X, inputDir, dt);
+		_wasOnFloor = onFloor;
+	}
+
+	public void UpdateSpriteRenderer(float velocityX, float inputDir, float dt)
 	{
-		bool isMoving = velocityX != 0;
+		if (_sprite == null)
+		{
+			return;
+		}
 
-		if(velocityX != 0)
+		if (inputDir != 0.0f)
 		{
-			_sprite.FlipH = velocityX < 0;
+			_sprite.FlipH = inputDir < 0.0f;
 		}
-		if (!IsOnFloor() && Input.IsActionPressed("jump") && !isMoving)
+		else if (!Mathf.IsZeroApprox(velocityX))
 		{
-			_sprite.Play("jump");
+			_sprite.FlipH = velocityX < 0.0f;
 		}
-		else if(velocityX != 0)
+
+		bool isMovingHorizontally = Mathf.Abs(velocityX) > 5.0f;
+
+		if (isMovingHorizontally)
 		{
 			_sprite.Play("walk");
+			_sprite.SpeedScale = Mathf.Clamp(Mathf.Abs(velocityX) / TargetSpeed, 0.6f, 1.15f);
+		}
+		else if (!IsOnFloor())
+		{
+			_sprite.Play("jump");
+			_sprite.SpeedScale = 1.0f;
 		}
 		else
 		{
 			_sprite.Play("idle");
+			_sprite.SpeedScale = 1.0f;
+		}
+
+		// Smoothly recover squash & stretch back to normal scale
+		if (_sprite.Scale != Vector2.One)
+		{
+			_sprite.Scale = _sprite.Scale.MoveToward(Vector2.One, dt * 2.2f);
 		}
 	}
 }
