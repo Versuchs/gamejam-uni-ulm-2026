@@ -13,6 +13,8 @@ radius = 28.0
 [node name="LightSource" type="Area2D"]
 monitorable = false
 script = ExtResource("1_script")
+LampTexture = ExtResource("2_lamp")
+GlowTexture = ExtResource("3_glow")
 
 [node name="GlowSprite" type="Sprite2D" parent="."]
 material = SubResource("CanvasItemMaterial_add")

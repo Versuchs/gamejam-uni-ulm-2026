@@ -18,7 +18,8 @@ void fragment() {
 	float v_scale = 1.0 - vertical_margin * 2.0;
 	uv.y = clamp(UV.y * v_scale + vertical_margin + scroll_offset.y, 0.001, 0.999);
 
-	float raw_x = (UV.x - 0.5) * aspect_scale + 0.5 + scroll_offset.x;
+	// Match horizontal scale with v_scale so pixels stay strictly 1:1 (perfectly round moon)
+	float raw_x = (UV.x - 0.5) * (aspect_scale * v_scale) + 0.5 + scroll_offset.x;
 	if (tile_horizontal) {
 		uv.x = fract(raw_x);
 	} else {
