@@ -8,6 +8,9 @@
 [ext_resource type="PackedScene" path="res://scenes/player/Projectile.tscn" id="6_proj"]
 [ext_resource type="PackedScene" path="res://scenes/player/MeleeAttack.tscn" id="7_melee"]
 [ext_resource type="Texture2D" uid="uid://bgsb0fbyvqn7y" path="res://assets/player/mouth_flash.png" id="8_flash"]
+[ext_resource type="Script" path="res://src/player/PlayerHealth.cs" id="9_health"]
+[ext_resource type="Texture2D" path="res://assets/player/healing_aura.png" id="10_aura"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HealthHud.tscn" id="11_hud"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_8qjgm"]
 atlas = ExtResource("3_tpg5x")
@@ -128,6 +131,9 @@ animations = [{
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_wr5hl"]
 size = Vector2(8, 28)
 
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_aura"]
+blend_mode = 1
+
 [node name="CharacterBody2D" type="CharacterBody2D" unique_id=246332563]
 script = ExtResource("1_gfjak")
 
@@ -155,3 +161,46 @@ visible = false
 z_index = 6
 texture_filter = 1
 texture = ExtResource("8_flash")
+
+[node name="PlayerHealth" type="Node2D" parent="."]
+script = ExtResource("9_health")
+
+[node name="HealingAura" type="Sprite2D" parent="PlayerHealth"]
+visible = false
+z_index = -1
+material = SubResource("CanvasItemMaterial_aura")
+texture_filter = 1
+texture = ExtResource("10_aura")
+
+[node name="HealingParticles" type="CPUParticles2D" parent="PlayerHealth"]
+z_index = 4
+emitting = false
+amount = 14
+lifetime = 0.85
+emission_shape = 3
+emission_rect_extents = Vector2(8, 12)
+direction = Vector2(0, -1)
+spread = 28.0
+gravity = Vector2(0, -18)
+initial_velocity_min = 12.0
+initial_velocity_max = 26.0
+scale_amount_min = 1.5
+scale_amount_max = 2.5
+color = Color(1, 0.88, 0.42, 0.95)
+
+[node name="DeathParticles" type="CPUParticles2D" parent="PlayerHealth"]
+z_index = 8
+emitting = false
+amount = 24
+lifetime = 0.55
+one_shot = true
+explosiveness = 0.9
+spread = 180.0
+gravity = Vector2(0, 120)
+initial_velocity_min = 35.0
+initial_velocity_max = 95.0
+scale_amount_min = 1.5
+scale_amount_max = 3.0
+color = Color(0.86, 0.34, 0.95, 1)
+
+[node name="HealthHud" parent="." instance=ExtResource("11_hud")]
