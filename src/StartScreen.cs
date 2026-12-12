@@ -12,4 +12,19 @@ public partial class StartScreen : Node
 	public override void _Process(double delta)
 	{
 	}
+
+	private void _on_new_game_pressed()
+	{
+		GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
+	}
+
+	private void _on_settings_pressed()
+	{
+		GetTree().ChangeSceneToFile("res://scenes/SettingScreen.tscn");
+	}
+
+	private void _on_quit_pressed()
+	{
+		GetTree().Quit();
+	}
 }
