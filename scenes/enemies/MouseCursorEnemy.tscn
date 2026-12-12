@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/enemies/MouseCursorEnemy.cs" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/enemies/mouse_cursor.png" id="2_tex"]
+[ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="3_hit"]
+[ext_resource type="FontFile" uid="uid://cnlj5g56ybhd7" path="res://assets/fonts/PeaberryDoublespace.ttf" id="4_font"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(14, 18)
+
+[node name="MouseCursorEnemy" type="CharacterBody2D"]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_script")
+EnemyTexture = ExtResource("2_tex")
+SpriteOffset = Vector2(5, 8)
+MaxHp = 12
+ContactDamage = 0
+DetectionRange = 240.0
+ReceivesKnockback = false
+HitEffectScene = ExtResource("3_hit")
+RageZoneCount = 4
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(5, 8)
+texture_filter = 1
+texture = ExtResource("2_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(5, 8)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="RageLabel" type="Label" parent="."]
+visible = false
+offset_left = -26.0
+offset_top = -18.0
+offset_right = 36.0
+offset_bottom = -8.0
+theme_override_colors/font_color = Color(1, 0.36, 0.48, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.04, 0.12, 1)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 5
+text = "RAGE x4"
+horizontal_alignment = 1
+
+[node name="HpBarBg" type="ColorRect" parent="."]
+visible = false
+offset_left = -4.0
+offset_top = -8.0
+offset_right = 12.0
+offset_bottom = -6.0
+color = Color(0.12, 0.1, 0.18, 0.9)
+
+[node name="HpBarFill" type="ColorRect" parent="HpBarBg"]
+offset_right = 16.0
+offset_bottom = 2.0
+color = Color(0.42, 0.72, 1, 1)

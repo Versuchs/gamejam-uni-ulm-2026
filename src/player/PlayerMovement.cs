@@ -3,6 +3,8 @@ using Godot;
 public partial class PlayerMovement : CharacterBody2D, IDamageable
 {
 	public bool InputEnabled { get; set; } = true;
+	public float GravityScale { get; set; } = 1.0f;
+	public bool InvertControls { get; set; } = false;
 	[ExportGroup("Horizontal Movement")]
 	[Export] public float TargetSpeed { get; set; } = 165.0f;
 	[Export] public float GroundAcceleration { get; set; } = 950.0f;
@@ -97,8 +99,13 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 			_jumpBufferTimer = Mathf.Max(0.0f, _jumpBufferTimer - dt);
 		}
 
-		// Apply gravity with apex hang-time and snappier fall
-		if (!onFloor)
+		// Apply gravity with apex hang-time, snappier fall, and optional levitation override
+		if (GravityScale < 0.0f)
+		{
+			// Levitating upward smoothly with capped float speed
+			velocity.Y = Mathf.Max(velocity.Y + _gravity * GravityScale * dt, -95.0f);
+		}
+		else if (!onFloor)
 		{
 			float gravityMult = 1.0f;
 			if (Mathf.Abs(velocity.Y) < ApexVelocityThreshold)
@@ -110,7 +117,7 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 				gravityMult = FallGravityMultiplier;
 			}
 
-			velocity.Y = Mathf.Min(velocity.Y + _gravity * gravityMult * dt, MaxFallSpeed);
+			velocity.Y = Mathf.Min(velocity.Y + _gravity * GravityScale * gravityMult * dt, MaxFallSpeed);
 		}
 
 		// Execute buffered jump with coyote time support
@@ -134,7 +141,8 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 		}
 
 		// Smooth horizontal movement (distinct ground & air feel)
-		float inputDir = inKnockback ? 0.0f : Input.GetAxis("left", "right");
+		float rawInput = inKnockback ? 0.0f : Input.GetAxis("left", "right");
+		float inputDir = InvertControls ? -rawInput : rawInput;
 		if (inputDir != 0.0f)
 		{
 			bool isTurning = !Mathf.IsZeroApprox(velocity.X) && Mathf.Sign(velocity.X) != Mathf.Sign(inputDir);

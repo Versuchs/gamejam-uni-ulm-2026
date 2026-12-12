@@ -1,0 +1,446 @@
+using Godot;
+
+/// <summary>
+/// A smaller deployable Firewall turret placed by the Firewall Boss.
+/// Locks onto one horizontal direction (left or right) and fires directional
+/// flame bolts at regular intervals until destroyed by the player or expired.
+/// </summary>
+public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
+{
+	private const string DefaultFirewallTexturePath = "res://assets/enemies/firewall.png";
+	private const string DefaultHitEffectPath = "res://scenes/player/HitEffect.tscn";
+
+	[Export] public int MaxHp { get; set; } = 4;
+	[Export] public int BoltDamage { get; set; } = 1;
+	[Export] public int ContactDamage { get; set; } = 1;
+	[Export] public float BoltSpeed { get; set; } = 152.0f;
+	[Export] public float BoltMaxRange { get; set; } = 250.0f;
+	[Export] public float FireInterval { get; set; } = 1.45f;
+	[Export] public float ChargeDuration { get; set; } = 0.36f;
+	[Export] public float SpawnDeployDuration { get; set; } = 0.50f;
+	[Export] public float Lifetime { get; set; } = 12.0f;
+
+	public float ShootDirection { get; private set; } = -1.0f;
+	public int CurrentHp { get; private set; }
+
+	private Texture2D _texture;
+	private PackedScene _hitEffectScene;
+	private Sprite2D _sprite;
+	private Area2D _contactHitbox;
+	private ColorRect _hpBg;
+	private ColorRect _hpFill;
+
+	private float _gravity;
+	private float _elapsed;
+	private float _deployTimer;
+	private float _fireTimer;
+	private float _chargeTimer;
+	private bool _isCharging;
+	private float _hitFlashTimer;
+	private PlayerHealth _overlappingPlayer;
+
+	public void Initialize(float shootDirectionX, Texture2D texture = null, bool overheated = false)
+	{
+		ShootDirection = shootDirectionX >= 0.0f ? 1.0f : -1.0f;
+		_texture = texture;
+		if (overheated)
+		{
+			FireInterval = 1.18f;
+			BoltSpeed = 168.0f;
+		}
+	}
+
+	public override void _Ready()
+	{
+		AddToGroup("enemy");
+		CollisionLayer = 1;
+		CollisionMask = 1;
+
+		CurrentHp = Mathf.Max(1, MaxHp);
+		_gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
+		_texture ??= GD.Load<Texture2D>(DefaultFirewallTexturePath);
+		_hitEffectScene = GD.Load<PackedScene>(DefaultHitEffectPath);
+
+		// Don't physically block/shove the player or other enemies; ContactHitbox handles touch damage
+		foreach (Node n in GetTree().GetNodesInGroup("player"))
+		{
+			if (n is PhysicsBody2D pb) AddCollisionExceptionWith(pb);
+		}
+		foreach (Node n in GetTree().GetNodesInGroup("enemy"))
+		{
+			if (n != this && n is PhysicsBody2D pb) AddCollisionExceptionWith(pb);
+		}
+
+		BuildNodes();
+
+		_deployTimer = SpawnDeployDuration;
+		_fireTimer = 0.55f;
+	}
+
+	private void BuildNodes()
+	{
+		// Solid body collider (for terrain landing + player projectile hits)
+		var bodyShape = new CollisionShape2D
+		{
+			Position = new Vector2(0.0f, -9.0f),
+			Shape = new RectangleShape2D { Size = new Vector2(12.0f, 18.0f) }
+		};
+		AddChild(bodyShape);
+
+		// Mini firewall sprite (scaled-down firewall block)
+		_sprite = new Sprite2D
+		{
+			Texture = _texture,
+			TextureFilter = TextureFilterEnum.Nearest,
+			Position = new Vector2(0.0f, -9.0f),
+			Scale = new Vector2(0.62f, 0.68f),
+			FlipH = ShootDirection > 0.0f
+		};
+		AddChild(_sprite);
+
+		// Contact damage Area2D
+		_contactHitbox = new Area2D
+		{
+			Monitorable = false,
+			CollisionLayer = 0,
+			CollisionMask = 1
+		};
+		var contactShape = new CollisionShape2D
+		{
+			Position = new Vector2(0.0f, -9.0f),
+			Shape = new RectangleShape2D { Size = new Vector2(14.0f, 18.0f) }
+		};
+		_contactHitbox.AddChild(contactShape);
+		_contactHitbox.BodyEntered += OnContactBodyEntered;
+		_contactHitbox.BodyExited += OnContactBodyExited;
+		AddChild(_contactHitbox);
+
+		// Compact HP bar above mini firewall
+		_hpBg = new ColorRect
+		{
+			Visible = false,
+			Position = new Vector2(-7.0f, -24.0f),
+			Size = new Vector2(14.0f, 2.0f),
+			Color = new Color(0.12f, 0.08f, 0.14f, 0.9f)
+		};
+		_hpFill = new ColorRect
+		{
+			Size = new Vector2(14.0f, 2.0f),
+			Color = new Color(1.0f, 0.55f, 0.18f, 1.0f)
+		};
+		_hpBg.AddChild(_hpFill);
+		AddChild(_hpBg);
+	}
+
+	public void TakeDamage(int amount, Vector2 hitDirection)
+	{
+		if (amount <= 0 || CurrentHp <= 0)
+		{
+			return;
+		}
+
+		CurrentHp = Mathf.Max(0, CurrentHp - amount);
+		_hitFlashTimer = 0.14f;
+		UpdateHpBar();
+
+		if (CurrentHp <= 0)
+		{
+			ExplodeAndFree(hitDirection);
+		}
+	}
+
+	public void ForceDestroy()
+	{
+		if (IsQueuedForDeletion())
+		{
+			return;
+		}
+		ExplodeAndFree(Vector2.Up);
+	}
+
+	private void ExplodeAndFree(Vector2 hitDir)
+	{
+		if (_hitEffectScene != null)
+		{
+			Node parent = GetParent() ?? GetTree().Root;
+			if (parent != null)
+			{
+				var burst = _hitEffectScene.Instantiate<HitEffect>();
+				burst.Initialize(hitDir, 1.25f);
+				burst.Modulate = new Color(1.0f, 0.55f, 0.20f, 1.0f);
+				parent.AddChild(burst);
+				burst.GlobalPosition = GlobalPosition + new Vector2(0.0f, -9.0f);
+			}
+		}
+
+		QueueFree();
+	}
+
+	public override void _PhysicsProcess(double delta)
+	{
+		float dt = (float)delta;
+		_elapsed += dt;
+
+		// Keep snapped to terrain floor
+		Vector2 vel = Velocity;
+		if (!IsOnFloor())
+		{
+			vel.Y += _gravity * dt;
+		}
+		vel.X = 0.0f;
+		Velocity = vel;
+		MoveAndSlide();
+
+		if (_elapsed >= Lifetime)
+		{
+			ExplodeAndFree(Vector2.Up);
+			return;
+		}
+
+		// Spawn materialization grace window
+		if (_deployTimer > 0.0f)
+		{
+			_deployTimer = Mathf.Max(0.0f, _deployTimer - dt);
+			return;
+		}
+
+		// Contact damage once fully deployed
+		if (ContactDamage > 0 && _overlappingPlayer != null && GodotObject.IsInstanceValid(_overlappingPlayer))
+		{
+			_overlappingPlayer.TakeDamage(ContactDamage, new Vector2(ShootDirection, -1.0f).Normalized());
+		}
+
+		// Charge -> Shoot directional fire bolt
+		if (_isCharging)
+		{
+			_chargeTimer -= dt;
+			if (_chargeTimer <= 0.0f)
+			{
+				_isCharging = false;
+				FireDirectionalBolt();
+				_fireTimer = FireInterval;
+			}
+		}
+		else
+		{
+			_fireTimer -= dt;
+			if (_fireTimer <= 0.0f)
+			{
+				_isCharging = true;
+				_chargeTimer = ChargeDuration;
+			}
+		}
+	}
+
+	public override void _Process(double delta)
+	{
+		float dt = (float)delta;
+
+		if (_hitFlashTimer > 0.0f)
+		{
+			_hitFlashTimer = Mathf.Max(0.0f, _hitFlashTimer - dt);
+		}
+
+		if (_sprite != null)
+		{
+			float deployT = 1.0f - Mathf.Clamp(_deployTimer / Mathf.Max(0.01f, SpawnDeployDuration), 0.0f, 1.0f);
+			float yScale = Mathf.Lerp(0.08f, 0.68f, deployT);
+			_sprite.Scale = new Vector2(0.62f, yScale);
+			_sprite.Position = new Vector2(0.0f, -9.0f * deployT);
+
+			if (_hitFlashTimer > 0.0f)
+			{
+				_sprite.Modulate = new Color(2.2f, 1.45f, 1.9f, 1.0f);
+			}
+			else if (_isCharging)
+			{
+				float pulse = 0.5f + 0.5f * Mathf.Sin(_elapsed * 32.0f);
+				_sprite.Modulate = new Color(1.65f, 0.85f + pulse * 0.45f, 0.42f, 1.0f);
+			}
+			else
+			{
+				// Slight flicker when near end of lifetime
+				float fadeAlpha = _elapsed > Lifetime - 1.5f
+					? (((int)(_elapsed * 18.0f) % 2 == 0) ? 1.0f : 0.45f)
+					: 1.0f;
+				_sprite.Modulate = new Color(1.12f, 0.90f, 0.78f, fadeAlpha);
+			}
+		}
+
+		QueueRedraw();
+	}
+
+	private void FireDirectionalBolt()
+	{
+		Node worldParent = GetParent() ?? GetTree().Root;
+		if (worldParent == null)
+		{
+			return;
+		}
+
+		var bolt = new MiniFirewallBolt();
+		bolt.Initialize(ShootDirection, BoltSpeed, BoltDamage, BoltMaxRange);
+		worldParent.AddChild(bolt);
+		bolt.GlobalPosition = GlobalPosition + new Vector2(ShootDirection * 8.0f, -9.0f);
+	}
+
+	private void UpdateHpBar()
+	{
+		if (_hpBg == null || _hpFill == null)
+		{
+			return;
+		}
+
+		_hpBg.Visible = CurrentHp < MaxHp && CurrentHp > 0;
+		float ratio = Mathf.Clamp((float)CurrentHp / Mathf.Max(1, MaxHp), 0.0f, 1.0f);
+		_hpFill.Size = new Vector2(14.0f * ratio, 2.0f);
+	}
+
+	private void OnContactBodyEntered(Node2D body)
+	{
+		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+		if (health == null)
+		{
+			return;
+		}
+
+		_overlappingPlayer = health;
+		if (_deployTimer <= 0.0f && ContactDamage > 0)
+		{
+			health.TakeDamage(ContactDamage, new Vector2(ShootDirection, -1.0f).Normalized());
+		}
+	}
+
+	private void OnContactBodyExited(Node2D body)
+	{
+		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+		if (health != null && health == _overlappingPlayer)
+		{
+			_overlappingPlayer = null;
+		}
+	}
+
+	public override void _Draw()
+	{
+		// Ground summoning glow while rising
+		if (_deployTimer > 0.0f)
+		{
+			float t = 1.0f - Mathf.Clamp(_deployTimer / Mathf.Max(0.01f, SpawnDeployDuration), 0.0f, 1.0f);
+			DrawRect(new Rect2(-10.0f, -2.0f, 20.0f, 3.0f), new Color(1.0f, 0.45f, 0.12f, 0.85f * (1.0f - t * 0.4f)));
+			DrawCircle(new Vector2(0.0f, -4.0f), 5.0f + (1.0f - t) * 7.0f, new Color(1.0f, 0.58f, 0.16f, 0.35f));
+			return;
+		}
+
+		// Clear directional cannon/nozzle indicator showing which single direction this turret fires!
+		Vector2 muzzle = new Vector2(ShootDirection * 8.0f, -9.0f);
+		Vector2 tip = muzzle + new Vector2(ShootDirection * 5.0f, 0.0f);
+		Vector2 topWing = muzzle + new Vector2(ShootDirection * 1.0f, -3.0f);
+		Vector2 botWing = muzzle + new Vector2(ShootDirection * 1.0f, 3.0f);
+
+		Color arrowCol = _isCharging
+			? new Color(1.0f, 0.92f, 0.45f, 1.0f)
+			: new Color(1.0f, 0.46f, 0.14f, 0.90f);
+
+		DrawColoredPolygon(new[] { tip, topWing, botWing }, arrowCol);
+
+		// Muzzle charge orb right before firing
+		if (_isCharging)
+		{
+			float p = 1.0f - Mathf.Clamp(_chargeTimer / Mathf.Max(0.01f, ChargeDuration), 0.0f, 1.0f);
+			DrawCircle(muzzle, 2.5f + p * 4.5f, new Color(1.0f, 0.42f, 0.10f, 0.45f + p * 0.40f));
+			DrawCircle(muzzle, 1.5f + p * 2.2f, new Color(1.0f, 0.96f, 0.70f, 0.95f));
+		}
+	}
+}
+
+/// <summary>
+/// Fast directional fire bolt shot horizontally by a MiniFirewallTurret.
+/// </summary>
+public partial class MiniFirewallBolt : Area2D
+{
+	private float _dirX = -1.0f;
+	private float _speed = 152.0f;
+	private int _damage = 1;
+	private float _maxRange = 250.0f;
+	private float _traveled;
+	private float _time;
+
+	public void Initialize(float dirX, float speed, int damage, float maxRange)
+	{
+		_dirX = dirX >= 0.0f ? 1.0f : -1.0f;
+		_speed = speed;
+		_damage = damage;
+		_maxRange = maxRange;
+	}
+
+	public override void _Ready()
+	{
+		CollisionLayer = 0;
+		CollisionMask = 1;
+		Monitorable = false;
+
+		var shape = new CollisionShape2D
+		{
+			Shape = new CircleShape2D { Radius = 4.2f }
+		};
+		AddChild(shape);
+		BodyEntered += OnBodyEntered;
+	}
+
+	public override void _PhysicsProcess(double delta)
+	{
+		float dt = (float)delta;
+		_time += dt;
+
+		float step = _speed * dt;
+		GlobalPosition += new Vector2(_dirX * step, 0.0f);
+		_traveled += step;
+
+		if (_traveled >= _maxRange)
+		{
+			QueueFree();
+		}
+	}
+
+	public override void _Process(double delta)
+	{
+		QueueRedraw();
+	}
+
+	private void OnBodyEntered(Node2D body)
+	{
+		if (body == null || body.IsInGroup("enemy"))
+		{
+			return;
+		}
+
+		PlayerHealth health = body.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+		if (health != null)
+		{
+			health.TakeDamage(_damage, new Vector2(_dirX, -0.6f).Normalized());
+			QueueFree();
+			return;
+		}
+
+		// Hit solid terrain wall
+		if (body is StaticBody2D || body is TileMapLayer)
+		{
+			QueueFree();
+		}
+	}
+
+	public override void _Draw()
+	{
+		float flicker = 0.85f + 0.22f * Mathf.Sin(_time * 42.0f);
+		Vector2 tail = new Vector2(-_dirX * 10.0f, 0.0f);
+
+		// Fiery comet trail
+		DrawLine(tail, Vector2.Zero, new Color(1.0f, 0.28f, 0.06f, 0.55f), 6.0f * flicker);
+		DrawLine(tail * 0.6f, Vector2.Zero, new Color(1.0f, 0.68f, 0.18f, 0.82f), 3.6f * flicker);
+
+		// Glowing core fireball
+		DrawCircle(Vector2.Zero, 4.6f * flicker, new Color(1.0f, 0.36f, 0.08f, 0.65f));
+		DrawCircle(Vector2.Zero, 3.0f * flicker, new Color(1.0f, 0.78f, 0.25f, 0.95f));
+		DrawCircle(Vector2.Zero, 1.5f, Colors.White);
+	}
+}

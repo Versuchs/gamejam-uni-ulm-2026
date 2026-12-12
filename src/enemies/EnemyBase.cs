@@ -1,0 +1,310 @@
+using Godot;
+
+[Tool]
+public abstract partial class EnemyBase : CharacterBody2D, IDamageable
+{
+	private const string DefaultHitEffectPath = "res://scenes/player/HitEffect.tscn";
+
+	[Signal]
+	public delegate void DefeatedEventHandler();
+
+	private Texture2D _enemyTexture;
+	private Vector2 _spriteOffset = new Vector2(0.0f, -12.0f);
+	private Vector2 _spriteScale = Vector2.One;
+
+	[ExportGroup("Visuals (Easy Asset Swap)")]
+	[Export]
+	public Texture2D EnemyTexture
+	{
+		get => _enemyTexture;
+		set
+		{
+			_enemyTexture = value;
+			ApplySpriteVisuals();
+		}
+	}
+
+	[Export]
+	public Vector2 SpriteOffset
+	{
+		get => _spriteOffset;
+		set
+		{
+			_spriteOffset = value;
+			ApplySpriteVisuals();
+		}
+	}
+
+	[Export]
+	public Vector2 SpriteScale
+	{
+		get => _spriteScale;
+		set
+		{
+			_spriteScale = value;
+			ApplySpriteVisuals();
+		}
+	}
+
+	[ExportGroup("Combat & Health")]
+	[Export] public int MaxHp { get; set; } = 4;
+	[Export] public int ContactDamage { get; set; } = 1;
+	[Export] public float DetectionRange { get; set; } = 190.0f;
+	[Export] public bool ReceivesKnockback { get; set; } = true;
+	[Export] public PackedScene HitEffectScene { get; set; }
+
+	public abstract EnemyType EnemyKind { get; }
+	public int CurrentHp { get; protected set; }
+
+	protected Sprite2D Sprite;
+	protected AnimatedSprite2D AnimSprite;
+	protected Area2D ContactHitbox;
+	protected ColorRect HpBg;
+	protected ColorRect HpFill;
+	protected float Gravity;
+	protected float HitFlashTimer;
+	protected float KnockbackTimer;
+	protected PlayerHealth OverlappingPlayer;
+
+	public override void _Ready()
+	{
+		Sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
+		AnimSprite = GetNodeOrNull<AnimatedSprite2D>("AnimatedSprite2D");
+		ContactHitbox = GetNodeOrNull<Area2D>("ContactHitbox");
+		HpBg = GetNodeOrNull<ColorRect>("HpBarBg");
+		HpFill = GetNodeOrNull<ColorRect>("HpBarBg/HpBarFill");
+
+		ApplySpriteVisuals();
+
+		if (Engine.IsEditorHint())
+		{
+			return;
+		}
+
+		if (!LevelEnemyConfig.IsAllowedInScene(GetTree(), EnemyKind))
+		{
+			QueueFree();
+			return;
+		}
+
+		AddToGroup("enemy");
+		CurrentHp = Mathf.Max(1, MaxHp);
+		Gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
+		HitEffectScene ??= GD.Load<PackedScene>(DefaultHitEffectPath);
+
+		if (ContactHitbox != null)
+		{
+			ContactHitbox.BodyEntered += OnContactBodyEntered;
+			ContactHitbox.BodyExited += OnContactBodyExited;
+		}
+
+		UpdateHpBar();
+		OnEnemyReady();
+	}
+
+	protected virtual void OnEnemyReady() { }
+
+	public override void _PhysicsProcess(double delta)
+	{
+		if (Engine.IsEditorHint())
+		{
+			return;
+		}
+
+		float dt = (float)delta;
+		if (KnockbackTimer > 0.0f)
+		{
+			KnockbackTimer = Mathf.Max(0.0f, KnockbackTimer - dt);
+		}
+
+		OnEnemyPhysicsProcess(dt);
+
+		if (ContactDamage > 0 && OverlappingPlayer != null && GodotObject.IsInstanceValid(OverlappingPlayer))
+		{
+			DealDamageToPlayer(OverlappingPlayer, ContactDamage, GetPushDirectionAwayFromSelf(OverlappingPlayer));
+		}
+	}
+
+	protected virtual void OnEnemyPhysicsProcess(float dt) { }
+
+	public override void _Process(double delta)
+	{
+		if (Engine.IsEditorHint())
+		{
+			return;
+		}
+
+		float dt = (float)delta;
+		if (HitFlashTimer > 0.0f)
+		{
+			HitFlashTimer = Mathf.Max(0.0f, HitFlashTimer - dt);
+			Color flashCol = HitFlashTimer > 0.0f
+				? new Color(2.1f, 1.45f, 2.1f, 1.0f)
+				: GetDefaultModulate();
+			if (Sprite != null)
+			{
+				Sprite.Modulate = flashCol;
+			}
+			if (AnimSprite != null)
+			{
+				AnimSprite.Modulate = flashCol;
+			}
+		}
+
+		OnEnemyProcess(dt);
+	}
+
+	protected virtual void OnEnemyProcess(float dt) { }
+	protected virtual Color GetDefaultModulate() => Colors.White;
+
+	public virtual void TakeDamage(int amount, Vector2 hitDirection)
+	{
+		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
+		{
+			return;
+		}
+
+		CurrentHp = Mathf.Max(0, CurrentHp - amount);
+		HitFlashTimer = 0.14f;
+
+		if (ReceivesKnockback)
+		{
+			KnockbackTimer = 0.16f;
+			float pushX = !Mathf.IsZeroApprox(hitDirection.X) ? Mathf.Sign(hitDirection.X) : 1.0f;
+			Velocity = new Vector2(pushX * 110.0f, -85.0f);
+		}
+
+		UpdateHpBar();
+
+		if (CurrentHp <= 0)
+		{
+			Die(hitDirection);
+		}
+	}
+
+	protected virtual void Die(Vector2 hitDirection)
+	{
+		if (HitEffectScene != null)
+		{
+			Node parent = GetParent() ?? GetTree().Root;
+			if (parent != null)
+			{
+				var burst = HitEffectScene.Instantiate<HitEffect>();
+				burst.Initialize(hitDirection, 1.55f);
+				parent.AddChild(burst);
+				burst.GlobalPosition = GlobalPosition + SpriteOffset;
+			}
+		}
+
+		EmitSignal(SignalName.Defeated);
+		QueueFree();
+	}
+
+	protected virtual void ApplySpriteVisuals()
+	{
+		if (!IsInsideTree())
+		{
+			return;
+		}
+
+		Sprite ??= GetNodeOrNull<Sprite2D>("Sprite2D");
+		AnimSprite ??= GetNodeOrNull<AnimatedSprite2D>("AnimatedSprite2D");
+
+		if (AnimSprite != null)
+		{
+			bool useCustomStatic = _enemyTexture != null;
+			AnimSprite.Visible = !useCustomStatic;
+			AnimSprite.Position = _spriteOffset;
+			AnimSprite.Scale = _spriteScale;
+		}
+
+		if (Sprite == null)
+		{
+			return;
+		}
+
+		if (AnimSprite != null)
+		{
+			Sprite.Visible = _enemyTexture != null;
+		}
+
+		if (_enemyTexture != null)
+		{
+			Sprite.Texture = _enemyTexture;
+		}
+
+		Sprite.Position = _spriteOffset;
+		Sprite.Scale = _spriteScale;
+	}
+
+	protected void UpdateHpBar()
+	{
+		if (HpBg == null || HpFill == null)
+		{
+			return;
+		}
+
+		HpBg.Visible = CurrentHp < MaxHp && CurrentHp > 0;
+		float ratio = Mathf.Clamp((float)CurrentHp / Mathf.Max(1, MaxHp), 0.0f, 1.0f);
+		HpFill.Size = new Vector2(16.0f * ratio, 2.0f);
+	}
+
+	protected Node2D GetActivePlayer()
+	{
+		Node2D player = GetTree()?.GetFirstNodeInGroup("player") as Node2D;
+		if (player == null)
+		{
+			return null;
+		}
+
+		PlayerHealth health = player.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+		if (health != null && health.IsDead)
+		{
+			return null;
+		}
+
+		return player;
+	}
+
+	protected Vector2 GetPushDirectionAwayFromSelf(PlayerHealth playerHealth)
+	{
+		Node2D playerBody = playerHealth?.GetParentOrNull<Node2D>();
+		float dx = playerBody != null ? (playerBody.GlobalPosition.X - GlobalPosition.X) : 1.0f;
+		float sign = Mathf.IsZeroApprox(dx) ? 1.0f : Mathf.Sign(dx);
+		return new Vector2(sign, -1.0f).Normalized();
+	}
+
+	protected static void DealDamageToPlayer(PlayerHealth health, int damage, Vector2 knockbackDir)
+	{
+		if (health == null || damage <= 0)
+		{
+			return;
+		}
+
+		health.TakeDamage(damage, knockbackDir);
+	}
+
+	private void OnContactBodyEntered(Node2D body)
+	{
+		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+		if (health == null)
+		{
+			return;
+		}
+
+		OverlappingPlayer = health;
+		if (ContactDamage > 0)
+		{
+			DealDamageToPlayer(health, ContactDamage, GetPushDirectionAwayFromSelf(health));
+		}
+	}
+
+	private void OnContactBodyExited(Node2D body)
+	{
+		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");
+		if (health != null && health == OverlappingPlayer)
+		{
+			OverlappingPlayer = null;
+		}
+	}
+}
