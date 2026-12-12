@@ -5,17 +5,17 @@ public partial class PlayerMovement : CharacterBody2D
 {
 	public float targetSpeed = 150.0f;
 	public float acceleration = 100.0f;
-	public float deceleration = 400.0f;
+	public float deceleration = 800.0f;
 	public float jumpSpeed = -200.0f;
 	public float gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
 
 	private Sprite2D _idleSprite;
-	private AnimatedSprite2D _walkSprite;
+	private AnimatedSprite2D _sprite;
+	private AnimatedSprite2D _jumpSprite;
 
 	public override void _Ready()
 	{
-		_idleSprite = GetNode<Sprite2D>("IdleSprite");
-		_walkSprite = GetNode<AnimatedSprite2D>("WalkSprite");
+		_sprite = GetNode<AnimatedSprite2D>("Animation");
 
 	}
     public override void _PhysicsProcess(double delta)
@@ -27,40 +27,18 @@ public partial class PlayerMovement : CharacterBody2D
 			velocity.Y += gravity * (float)delta;
 		}
 
-		if(Input.IsActionPressed("right"))
+		float inputDir = Input.GetAxis("left", "right");
+
+		if (inputDir != 0)
 		{
-			velocity.X += acceleration * (float)delta;
-			if (velocity.X > targetSpeed)
-			{ 
-				velocity.X = targetSpeed;
-			}
-		}
-		else if (Input.IsActionPressed("left"))
-		{
-			velocity.X -= acceleration * (float)delta;
-			if (velocity.X < -targetSpeed)
-			{
-				velocity.X = -targetSpeed;
-			}
+			bool isTurning = Mathf.Sign(velocity.X) != Mathf.Sign(inputDir) && velocity.X != 0;
+			float rate = isTurning ? deceleration : acceleration;
+
+			velocity.X = Mathf.MoveToward(velocity.X, inputDir * targetSpeed, rate * (float)delta);
 		}
 		else
 		{
-			if(velocity.X > 0)
-			{
-				velocity.X -= deceleration * (float)delta;
-				if(velocity.X < 0)
-				{
-					velocity.X = 0;
-				}
-			}
-			else if(velocity.X < 0)
-			{
-				velocity.X += deceleration * (float)delta;
-				if(velocity.X > 0)
-				{
-					velocity.X = 0;
-				}
-			}
+			velocity.X = Mathf.MoveToward(velocity.X, 0, deceleration * (float)delta);
 		}
 
 		if(Input.IsActionPressed("jump") && IsOnFloor())
@@ -76,13 +54,22 @@ public partial class PlayerMovement : CharacterBody2D
 	public void UpdateSpriteRenderer(float velocityX)
 	{
 		bool isMoving = velocityX != 0;
-		_idleSprite.Visible = !isMoving;
-		_walkSprite.Visible = isMoving;
 
-		if (isMoving)
+		if(velocityX != 0)
 		{
-			_walkSprite.Play();
-			_walkSprite.FlipH = velocityX < 0;
+			_sprite.FlipH = velocityX < 0;
+		}
+		if (!IsOnFloor() && Input.IsActionPressed("jump") && !isMoving)
+		{
+			_sprite.Play("jump");
+		}
+		else if(velocityX != 0)
+		{
+			_sprite.Play("walk");
+		}
+		else
+		{
+			_sprite.Play("idle");
 		}
 	}
 }
