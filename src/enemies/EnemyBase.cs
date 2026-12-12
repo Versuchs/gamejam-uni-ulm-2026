@@ -51,10 +51,15 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 	[Export] public int ContactDamage { get; set; } = 1;
 	[Export] public float DetectionRange { get; set; } = 190.0f;
 	[Export] public bool ReceivesKnockback { get; set; } = true;
+	[Export] public float FallDeathY { get; set; } = 420.0f;
+	[Export] public float MaxFallBelowSpawn { get; set; } = 240.0f;
 	[Export] public PackedScene HitEffectScene { get; set; }
 
 	public abstract EnemyType EnemyKind { get; }
 	public int CurrentHp { get; protected set; }
+
+	private float _spawnY;
+	private bool _hasSpawnY;
 
 	protected Sprite2D Sprite;
 	protected AnimatedSprite2D AnimSprite;
@@ -89,6 +94,11 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 
 		AddToGroup("enemy");
 		CurrentHp = Mathf.Max(1, MaxHp);
+		if (!_hasSpawnY)
+		{
+			_spawnY = GlobalPosition.Y;
+			_hasSpawnY = true;
+		}
 		Gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
 		HitEffectScene ??= GD.Load<PackedScene>(DefaultHitEffectPath);
 
@@ -100,6 +110,14 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 
 		UpdateHpBar();
 		OnEnemyReady();
+	}
+
+	public void ConfigureFallBounds(float fallDeathY, float maxFallBelowSpawn = 240.0f)
+	{
+		FallDeathY = fallDeathY;
+		MaxFallBelowSpawn = maxFallBelowSpawn;
+		_spawnY = GlobalPosition.Y;
+		_hasSpawnY = true;
 	}
 
 	protected virtual void OnEnemyReady() { }
@@ -119,10 +137,33 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 
 		OnEnemyPhysicsProcess(dt);
 
+		// Kill enemies that fall out of the world or plunge off floating islands so Defeated triggers properly!
+		if (CurrentHp > 0 && IsOutOfWorldBounds())
+		{
+			CurrentHp = 0;
+			Die(Vector2.Down);
+			return;
+		}
+
 		if (ContactDamage > 0 && OverlappingPlayer != null && GodotObject.IsInstanceValid(OverlappingPlayer))
 		{
 			DealDamageToPlayer(OverlappingPlayer, ContactDamage, GetPushDirectionAwayFromSelf(OverlappingPlayer));
 		}
+	}
+
+	private bool IsOutOfWorldBounds()
+	{
+		if (FallDeathY > 0.0f && GlobalPosition.Y > FallDeathY)
+		{
+			return true;
+		}
+
+		if (MaxFallBelowSpawn > 0.0f && _hasSpawnY && GlobalPosition.Y > _spawnY + MaxFallBelowSpawn)
+		{
+			return true;
+		}
+
+		return false;
 	}
 
 	protected virtual void OnEnemyPhysicsProcess(float dt) { }

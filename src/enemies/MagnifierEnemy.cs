@@ -25,7 +25,11 @@ public partial class MagnifierEnemy : EnemyBase
 	}
 
 	[ExportGroup("Magnifier (Escalating Moon Prism)")]
-	[Export] public float HoverAmplitude { get; set; } = 6.0f;
+	[Export] public float HoverAmplitude { get; set; } = 5.0f;
+	[Export] public float PatrolRadius { get; set; } = 48.0f;
+	[Export] public float MaxLeashRadius { get; set; } = 105.0f;
+	[Export] public float PreferredCombatDistanceX { get; set; } = 82.0f;
+	[Export] public float HoverMoveSpeed { get; set; } = 78.0f;
 	[Export] public float BaseChargeDuration { get; set; } = 0.96f;
 	[Export] public float LockDuration { get; set; } = 0.46f;
 	[Export] public float BeamDuration { get; set; } = 0.22f;
@@ -44,6 +48,9 @@ public partial class MagnifierEnemy : EnemyBase
 	private AttackPattern _lastPattern = AttackPattern.SingleAimed;
 
 	private Vector2 _homePos;
+	private bool _hasHomePos;
+	private float _patrolPhase;
+	private float _preferredSide = 1.0f;
 	private float _time;
 	private float _stateTimer;
 	private float _stateDuration = 0.5f;
@@ -67,9 +74,22 @@ public partial class MagnifierEnemy : EnemyBase
 		new Color(0.76f, 0.42f, 1.0f, 1.0f)  // cosmic violet
 	};
 
+	public void SetHomePosition(Vector2 worldPos)
+	{
+		_homePos = worldPos;
+		_hasHomePos = true;
+		GlobalPosition = worldPos;
+	}
+
 	protected override void OnEnemyReady()
 	{
-		_homePos = GlobalPosition;
+		if (!_hasHomePos)
+		{
+			_homePos = GlobalPosition;
+			_hasHomePos = true;
+		}
+		_patrolPhase = (float)GD.RandRange(0.0, Mathf.Tau);
+		_preferredSide = GD.Randf() < 0.5f ? -1.0f : 1.0f;
 		ReceivesKnockback = false;
 		_phaseLabel = GetNodeOrNull<Label>("PhaseLabel");
 		if (_phaseLabel != null)
@@ -95,25 +115,15 @@ public partial class MagnifierEnemy : EnemyBase
 	{
 		_time += dt;
 
-		// Calm, readable hover speed even in rage/chaos phases
-		float speedScale = IsChaosMode ? 0.95f : (IsOvercharged ? 0.98f : 1.0f);
-		Vector2 hoverOffset = new Vector2(
-			Mathf.Sin(_time * 0.95f * speedScale) * 14.0f,
-			Mathf.Sin(_time * 1.9f * speedScale) * HoverAmplitude
-		);
-
-		if (_state == MagnifierState.Scan || _state == MagnifierState.Cooldown || _state == MagnifierState.BetweenBursts)
-		{
-			GlobalPosition = GlobalPosition.Lerp(_homePos + hoverOffset, Mathf.Clamp(dt * 3.2f, 0.0f, 1.0f));
-		}
-
 		Node2D player = GetActivePlayer();
+		UpdateHoverMovement(dt, player);
+
 		Vector2 lensPos = GlobalPosition + SpriteOffset;
 
 		switch (_state)
 		{
 			case MagnifierState.Scan:
-				_scanAngle = Mathf.Pi * 0.5f + Mathf.Sin(_time * 2.0f * speedScale) * 0.95f;
+				_scanAngle = Mathf.Pi * 0.5f + Mathf.Sin(_time * 1.8f + _patrolPhase) * 0.95f;
 				if (player != null)
 				{
 					float dist = lensPos.DistanceTo(player.GlobalPosition);
@@ -177,6 +187,11 @@ public partial class MagnifierEnemy : EnemyBase
 					{
 						_activeBeamDirs.Clear();
 						_state = MagnifierState.Cooldown;
+						// Occasionally switch preferred combat flank between attacks
+						if (GD.Randf() < 0.45f)
+						{
+							_preferredSide = -_preferredSide;
+						}
 						float cdMult = IsChaosMode ? 1.08f : (IsOvercharged ? 1.0f : 1.0f);
 						_stateDuration = BaseCooldownDuration * cdMult * (float)GD.RandRange(0.92, 1.15);
 						_stateTimer = _stateDuration;
@@ -237,6 +252,47 @@ public partial class MagnifierEnemy : EnemyBase
 
 		UpdatePhaseVisuals();
 		QueueRedraw();
+	}
+
+	private void UpdateHoverMovement(float dt, Node2D player)
+	{
+		// Hold steady while locking or firing so the player can read and shoot the Magnifier cleanly
+		if (_state == MagnifierState.Lock || _state == MagnifierState.Fire)
+		{
+			return;
+		}
+
+		float bobY = Mathf.Sin(_time * 2.1f + _patrolPhase) * HoverAmplitude;
+		Vector2 targetPos;
+		float moveSpeed = HoverMoveSpeed;
+
+		bool playerInZone = player != null
+			&& _homePos.DistanceTo(player.GlobalPosition) <= DetectionRange + MaxLeashRadius * 0.6f;
+
+		if (playerInZone)
+		{
+			// Position at a fair, hittable combat standoff inside this Magnifier's own arena leash
+			float desiredX = player.GlobalPosition.X + _preferredSide * PreferredCombatDistanceX;
+			desiredX = Mathf.Clamp(desiredX, _homePos.X - MaxLeashRadius, _homePos.X + MaxLeashRadius);
+
+			// Dip slightly lower during Cooldown to give the player an inviting shot window
+			float altitudeAbovePlayer = _state == MagnifierState.Cooldown ? 28.0f : 42.0f;
+			float desiredY = player.GlobalPosition.Y - altitudeAbovePlayer + bobY;
+			// Clamp vertical hover near home altitude so it never sinks into the floor or flies off-screen
+			desiredY = Mathf.Clamp(desiredY, _homePos.Y - 26.0f, _homePos.Y + 18.0f);
+
+			targetPos = new Vector2(desiredX, desiredY);
+			moveSpeed = _state == MagnifierState.Charge ? HoverMoveSpeed * 0.45f : HoverMoveSpeed;
+		}
+		else
+		{
+			// Calm horizontal sector patrol around _homePos (never drifts to origin!)
+			float patrolX = _homePos.X + Mathf.Sin(_time * 0.85f + _patrolPhase) * PatrolRadius;
+			targetPos = new Vector2(patrolX, _homePos.Y + bobY);
+			moveSpeed = HoverMoveSpeed * 0.65f;
+		}
+
+		GlobalPosition = GlobalPosition.MoveToward(targetPos, moveSpeed * dt);
 	}
 
 	private void BeginRandomAttack(Node2D player, Vector2 lensPos, float distToPlayer)

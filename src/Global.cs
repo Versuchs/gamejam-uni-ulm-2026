@@ -21,6 +21,7 @@ public partial class Global : Node
 
     public int CurrentLevel { get; set; } = 1;
     public int UnlockedLevel { get; set; } = 1;
+    public bool HasSaveFile { get; private set; }
 
     public Dictionary<int, double?> LevelTimes { get; set; } = new()
     {
@@ -30,6 +31,80 @@ public partial class Global : Node
         { 4, null },
         { 5, null }
     };
+
+    public static string GetLevelScenePath(int levelNumber)
+    {
+        int clamped = Mathf.Clamp(levelNumber, 1, 5);
+        return $"res://scenes/level_{clamped}.tscn";
+    }
+
+    public static string GetLevelDisplayName(int levelNumber) => levelNumber switch
+    {
+        1 => "Sektor 01: Cache-Wald",
+        2 => "Sektor 02: Klippen der Diagnose",
+        3 => "Sektor 03: Firewall-Festung",
+        4 => "Sektor 04: Code-Wolken",
+        5 => "Sektor 05: System-Kern (BOSS)",
+        _ => $"Level {levelNumber}"
+    };
+
+    public static string GetLevelEnemyTag(int levelNumber) => levelNumber switch
+    {
+        1 => "Slimes & Ritter",
+        2 => "Ritter & Lupen",
+        3 => "Firewall-Boss",
+        4 => "Programmierer",
+        5 => "FINAL BOSS: Admin Cursor",
+        _ => ""
+    };
+
+    public void StartNewGame()
+    {
+        CurrentLevel = 1;
+        UnlockedLevel = Mathf.Max(1, UnlockedLevel);
+        SaveGame();
+        LoadLevel(1);
+    }
+
+    public void ContinueGame()
+    {
+        int target = Mathf.Clamp(CurrentLevel, 1, Mathf.Clamp(UnlockedLevel, 1, 5));
+        LoadLevel(target);
+    }
+
+    public void LoadLevel(int levelNumber)
+    {
+        int clamped = Mathf.Clamp(levelNumber, 1, 5);
+        CurrentLevel = clamped;
+        GetTree().Paused = false;
+        GetTree().ChangeSceneToFile(GetLevelScenePath(clamped));
+    }
+
+    public bool CompleteLevel(int levelNumber, double elapsedSeconds)
+    {
+        int clamped = Mathf.Clamp(levelNumber, 1, 5);
+        bool isNewBest = false;
+
+        if (!LevelTimes.TryGetValue(clamped, out double? existing) || existing == null || elapsedSeconds < existing.Value)
+        {
+            LevelTimes[clamped] = elapsedSeconds;
+            isNewBest = true;
+        }
+
+        if (clamped < 5)
+        {
+            UnlockedLevel = Mathf.Max(UnlockedLevel, clamped + 1);
+            CurrentLevel = clamped + 1;
+        }
+        else
+        {
+            UnlockedLevel = 5;
+            CurrentLevel = 5;
+        }
+
+        SaveGame();
+        return isNewBest;
+    }
 
     public override void _Ready()
     {
@@ -52,6 +127,7 @@ public partial class Global : Node
             // Replace the previous save only after the new file is complete.
             File.WriteAllText(path + ".tmp", json);
             File.Move(path + ".tmp", path, true);
+            HasSaveFile = true;
             GD.Print($"Spielstand gespeichert\n{json}");
             return true;
         }
@@ -89,6 +165,7 @@ public partial class Global : Node
             CurrentLevel = data.CurrentLevel;
             UnlockedLevel = data.UnlockedLevel;
             LevelTimes = times;
+            HasSaveFile = true;
             GD.Print($"Spielstand geladen\n{SerializeGame()}");
             return true;
         }

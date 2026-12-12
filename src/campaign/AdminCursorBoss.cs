@@ -1,0 +1,268 @@
+using Godot;
+
+/// <summary>
+/// Level 5 Final Boss: ADMIN CURSOR // SYSTEM KERNEL.
+/// Extends MouseCursorEnemy with a dedicated Boss HP HUD, 3 escalating phases,
+/// and interactive Shield Phases (Read-Only & Final Override) where the player must
+/// destroy security pylons or hack the override terminal to shatter its shield!
+/// </summary>
+public partial class AdminCursorBoss : MouseCursorEnemy
+{
+	private const string DefaultFontPath = "res://assets/fonts/PeaberryDoublespace.ttf";
+	private const string DefaultCursorTexturePath = "res://assets/enemies/mouse_cursor.png";
+
+	[Signal]
+	public delegate void ShieldPhaseTriggeredEventHandler(int phaseNumber);
+
+	public int BossPhase { get; private set; } = 1;
+	public bool IsShielded { get; private set; }
+
+	private bool _phase2Triggered;
+	private bool _phase3Triggered;
+	private float _shieldAnimTime;
+	private float _stunTimer;
+
+	private CanvasLayer _bossHud;
+	private Label _bossTitleLabel;
+	private ColorRect _bossHpFill;
+	private float _bossHpFullWidth = 286.0f;
+
+	protected override void OnEnemyReady()
+	{
+		// Configure boss-tier stats and larger visual presence
+		MaxHp = 36;
+		CurrentHp = MaxHp;
+		DetectionRange = 540.0f;
+		ChaseSpeed = 235.0f;
+		RageChaseSpeed = 290.0f;
+		ShapeRadius = 28.0f;
+		RageChainLength = 4;
+
+		// Ensure non-blocking layer so player never gets shoved by the boss cursor
+		CollisionLayer = 4u;
+		CollisionMask = 0u;
+
+		if (EnemyTexture == null)
+		{
+			EnemyTexture = GD.Load<Texture2D>(DefaultCursorTexturePath);
+		}
+		SpriteScale = new Vector2(1.38f, 1.38f);
+
+		base.OnEnemyReady();
+		BuildBossHud();
+		UpdateBossHud();
+	}
+
+	public override void TakeDamage(int amount, Vector2 hitDirection)
+	{
+		if (IsShielded)
+		{
+			HitFlashTimer = 0.08f;
+			SpawnShieldDeflectSpark();
+			return;
+		}
+
+		base.TakeDamage(amount, hitDirection);
+		if (CurrentHp <= 0)
+		{
+			return;
+		}
+
+		float hpRatio = (float)CurrentHp / Mathf.Max(1, MaxHp);
+		if (!_phase2Triggered && hpRatio <= 0.67f)
+		{
+			_phase2Triggered = true;
+			BossPhase = 2;
+			ActivateShield(2);
+		}
+		else if (!_phase3Triggered && hpRatio <= 0.34f)
+		{
+			_phase3Triggered = true;
+			BossPhase = 3;
+			ActivateShield(3);
+		}
+
+		UpdateBossHud();
+	}
+
+	public void BreakShield()
+	{
+		if (!IsShielded)
+		{
+			return;
+		}
+
+		IsShielded = false;
+		_stunTimer = 1.15f;
+
+		// Reward breaking the shield with bonus shatter damage (never killing silently past phase 2)
+		int shatterDamage = 2;
+		CurrentHp = Mathf.Max(1, CurrentHp - shatterDamage);
+		HitFlashTimer = 0.24f;
+		UpdateHpBar();
+		UpdateBossHud();
+
+		if (HitEffectScene != null)
+		{
+			Node parent = GetParent() ?? GetTree().Root;
+			if (parent != null)
+			{
+				var fx = HitEffectScene.Instantiate<HitEffect>();
+				fx.Initialize(Vector2.Up, 2.0f);
+				fx.Modulate = new Color(0.45f, 0.96f, 1.0f, 1.0f);
+				parent.AddChild(fx);
+				fx.GlobalPosition = GlobalPosition;
+			}
+		}
+	}
+
+	protected override void OnEnemyPhysicsProcess(float dt)
+	{
+		_shieldAnimTime += dt;
+
+		if (_stunTimer > 0.0f)
+		{
+			_stunTimer -= dt;
+			QueueRedraw();
+			return;
+		}
+
+		base.OnEnemyPhysicsProcess(dt);
+		UpdateBossHud();
+	}
+
+	protected override void Die(Vector2 hitDirection)
+	{
+		if (_bossHud != null)
+		{
+			_bossHud.Visible = false;
+		}
+		base.Die(hitDirection);
+	}
+
+	private void ActivateShield(int phase)
+	{
+		IsShielded = true;
+		UpdateBossHud();
+		EmitSignal(SignalName.ShieldPhaseTriggered, phase);
+	}
+
+	private void SpawnShieldDeflectSpark()
+	{
+		if (HitEffectScene == null)
+		{
+			return;
+		}
+
+		Node parent = GetParent() ?? GetTree().Root;
+		if (parent == null)
+		{
+			return;
+		}
+
+		var fx = HitEffectScene.Instantiate<HitEffect>();
+		fx.Initialize(Vector2.Up, 0.85f);
+		fx.Modulate = new Color(0.45f, 0.92f, 1.0f, 1.0f);
+		parent.AddChild(fx);
+		fx.GlobalPosition = GlobalPosition;
+	}
+
+	private void BuildBossHud()
+	{
+		FontFile font = GD.Load<FontFile>(DefaultFontPath);
+
+		_bossHud = new CanvasLayer { Layer = 12 };
+		var barRoot = new Control
+		{
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		barRoot.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+		barRoot.OffsetLeft = -155.0f;
+		barRoot.OffsetRight = 155.0f;
+		barRoot.OffsetTop = -34.0f;
+		barRoot.OffsetBottom = -8.0f;
+
+		_bossTitleLabel = new Label
+		{
+			Position = Vector2.Zero,
+			Size = new Vector2(310.0f, 12.0f),
+			HorizontalAlignment = HorizontalAlignment.Center,
+			Text = "ADMIN CURSOR // SYSTEM KERNEL [PHASE 1/3]"
+		};
+		if (font != null)
+		{
+			_bossTitleLabel.AddThemeFontOverride("font", font);
+		}
+		_bossTitleLabel.AddThemeFontSizeOverride("font_size", 7);
+		_bossTitleLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.84f, 0.92f, 1.0f));
+		_bossTitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.03f, 0.10f, 1.0f));
+		_bossTitleLabel.AddThemeConstantOverride("outline_size", 2);
+		barRoot.AddChild(_bossTitleLabel);
+
+		var hpBg = new ColorRect
+		{
+			Position = new Vector2(10.0f, 14.0f),
+			Size = new Vector2(290.0f, 10.0f),
+			Color = new Color(0.12f, 0.07f, 0.16f, 0.94f)
+		};
+		_bossHpFill = new ColorRect
+		{
+			Position = new Vector2(2.0f, 2.0f),
+			Size = new Vector2(_bossHpFullWidth, 6.0f),
+			Color = new Color(0.95f, 0.25f, 0.48f, 1.0f)
+		};
+		hpBg.AddChild(_bossHpFill);
+		barRoot.AddChild(hpBg);
+
+		_bossHud.AddChild(barRoot);
+		AddChild(_bossHud);
+	}
+
+	private void UpdateBossHud()
+	{
+		if (_bossTitleLabel != null)
+		{
+			string status = IsShielded
+				? " [SCHILD AKTIV — TASKS ERLEDIGEN!]"
+				: (_stunTimer > 0.0f ? " [SCHILD GEBROCHEN!]" : "");
+			_bossTitleLabel.Text = $"ADMIN CURSOR // PHASE {BossPhase}/3{status}";
+		}
+
+		if (_bossHpFill != null)
+		{
+			float ratio = Mathf.Clamp((float)CurrentHp / Mathf.Max(1, MaxHp), 0.0f, 1.0f);
+			_bossHpFill.Size = new Vector2(_bossHpFullWidth * ratio, _bossHpFill.Size.Y);
+			_bossHpFill.Color = IsShielded
+				? new Color(0.38f, 0.88f, 1.0f, 1.0f)
+				: (BossPhase >= 3 ? new Color(1.0f, 0.20f, 0.36f, 1.0f) : new Color(0.86f, 0.34f, 0.98f, 1.0f));
+		}
+	}
+
+	public override void _Draw()
+	{
+		base._Draw();
+
+		if (Engine.IsEditorHint())
+		{
+			return;
+		}
+
+		// Boss menacing aura
+		float pulse = 0.85f + 0.15f * Mathf.Sin(_shieldAnimTime * 8.0f);
+		DrawArc(Vector2.Zero, 15.0f * pulse, 0.0f, Mathf.Tau, 20, new Color(1.0f, 0.25f, 0.55f, 0.45f), 1.4f);
+
+		if (IsShielded)
+		{
+			// Bright invulnerable Read-Only hexagonal shield barrier
+			float r = 22.0f + Mathf.Sin(_shieldAnimTime * 12.0f) * 2.0f;
+			Vector2[] hex = new Vector2[7];
+			for (int i = 0; i <= 6; i++)
+			{
+				float a = _shieldAnimTime * 1.4f + Mathf.Tau * i / 6.0f;
+				hex[i] = Vector2.FromAngle(a) * r;
+			}
+			DrawColoredPolygon(hex[..6], new Color(0.30f, 0.85f, 1.0f, 0.22f));
+			DrawPolyline(hex, new Color(0.55f, 0.96f, 1.0f, 0.95f), 2.0f);
+		}
+	}
+}

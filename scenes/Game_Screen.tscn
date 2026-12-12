@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://efj0qqb4cycf"]
 
 [ext_resource type="Script" uid="uid://qmctqfpxm0og" path="res://src/GameScreen.cs" id="1_game"]
+[ext_resource type="Theme" uid="uid://ctx23olbe5d23" path="res://assets/theme/main_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://scenes/environment/NightSkyBackground.tscn" id="3_sky"]
+[ext_resource type="FontFile" uid="uid://cnlj5g56ybhd7" path="res://assets/fonts/PeaberryDoublespace.ttf" id="4_font"]
 
 [node name="GameScreen" type="Control" unique_id=851038520]
 layout_mode = 3
@@ -9,7 +12,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("2_theme")
 script = ExtResource("1_game")
+
+[node name="NightSkyBackground" parent="." instance=ExtResource("3_sky")]
 
 [node name="ColorRect" type="ColorRect" parent="." unique_id=1480642718]
 layout_mode = 1
@@ -18,6 +24,26 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+color = Color(0.03, 0.04, 0.09, 0.56)
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 14.0
+offset_right = 200.0
+offset_bottom = 42.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.86, 0.62, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.03, 0.1, 1)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 16
+text = "LEVEL-AUSWAHL"
+horizontal_alignment = 1
 
 [node name="Levels" type="GridContainer" parent="." unique_id=1502569799]
 layout_mode = 1
@@ -26,76 +52,92 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -150.0
-offset_top = -44.0
-offset_right = 150.0
-offset_bottom = 44.0
+offset_left = -215.0
+offset_top = -84.0
+offset_right = 215.0
+offset_bottom = 96.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/h_separation = 24
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 6
 columns = 2
 
 [node name="Level1" type="Button" parent="Levels" unique_id=966022981]
-custom_minimum_size = Vector2(144, 0)
+custom_minimum_size = Vector2(310, 26)
 layout_mode = 2
-text = "Level 1"
+theme_override_font_sizes/font_size = 9
+text = "Level 1: Slimes & Ritter"
 
 [node name="Time1" type="Label" parent="Levels" unique_id=1387203028]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 9
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="Level2" type="Button" parent="Levels" unique_id=239974436]
-custom_minimum_size = Vector2(144, 0)
+custom_minimum_size = Vector2(310, 26)
 layout_mode = 2
-text = "Level 2"
+theme_override_font_sizes/font_size = 9
+text = "Level 2: Ritter & Lupen"
 
 [node name="Time2" type="Label" parent="Levels" unique_id=332132663]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 9
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="Level3" type="Button" parent="Levels" unique_id=1382253410]
-custom_minimum_size = Vector2(144, 0)
+custom_minimum_size = Vector2(310, 26)
 layout_mode = 2
-text = "Level 3"
+theme_override_font_sizes/font_size = 9
+text = "Level 3: Firewall"
 
 [node name="Time3" type="Label" parent="Levels" unique_id=1025604417]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 9
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="Level4" type="Button" parent="Levels" unique_id=988989873]
-custom_minimum_size = Vector2(144, 0)
+custom_minimum_size = Vector2(310, 26)
 layout_mode = 2
-text = "Level 4"
+theme_override_font_sizes/font_size = 9
+text = "Level 4: Programmierer"
 
 [node name="Time4" type="Label" parent="Levels" unique_id=392586063]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 9
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="Level5" type="Button" parent="Levels" unique_id=658377018]
-custom_minimum_size = Vector2(144, 0)
+custom_minimum_size = Vector2(310, 26)
 layout_mode = 2
-text = "Level 5"
+theme_override_font_sizes/font_size = 9
+text = "Level 5: FINAL BOSS"
 
 [node name="Time5" type="Label" parent="Levels" unique_id=756972598]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.13, 0.14, 0.15, 1)
+theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 9
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
@@ -105,9 +147,12 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_top = -42.0
-offset_right = 96.0
+offset_left = 10.0
+offset_top = -34.0
+offset_right = 104.0
+offset_bottom = -8.0
 grow_vertical = 0
-text = "back"
+theme_override_font_sizes/font_size = 10
+text = "Zurück"
 
 [connection signal="pressed" from="Button" to="." method="_on_button_pressed"]

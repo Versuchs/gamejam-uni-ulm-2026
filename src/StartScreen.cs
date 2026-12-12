@@ -1,19 +1,50 @@
 using Godot;
-using System;
 
-public partial class StartScreen : Node
+public partial class StartScreen : Control
 {
-	// Called when the node enters the scene tree for the first time.
 	public override void _Ready()
 	{
-	}
+		GetTree().Paused = false;
 
-	// Called every frame. 'delta' is the elapsed time since the previous frame.
-	public override void _Process(double delta)
-	{
+		Button continueBtn = GetNodeOrNull<Button>("VBoxContainer/Continue");
+		if (continueBtn != null)
+		{
+			var game = Global.Instance;
+			bool canContinue = game != null && (game.HasSaveFile || game.UnlockedLevel > 1);
+			continueBtn.Disabled = !canContinue;
+			if (canContinue)
+			{
+				int lvl = Mathf.Clamp(game.CurrentLevel, 1, 5);
+				continueBtn.Text = $"Continue (Lvl {lvl})";
+			}
+		}
 	}
 
 	private void _on_new_game_pressed()
+	{
+		if (Global.Instance != null)
+		{
+			Global.Instance.StartNewGame();
+		}
+		else
+		{
+			GetTree().ChangeSceneToFile("res://scenes/level_1.tscn");
+		}
+	}
+
+	private void _on_continue_pressed()
+	{
+		if (Global.Instance != null)
+		{
+			Global.Instance.ContinueGame();
+		}
+		else
+		{
+			GetTree().ChangeSceneToFile("res://scenes/level_1.tscn");
+		}
+	}
+
+	private void _on_level_select_pressed()
 	{
 		GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
 	}
