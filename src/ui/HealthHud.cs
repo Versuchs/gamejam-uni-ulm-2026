@@ -168,7 +168,6 @@ public partial class HealthHud : CanvasLayer
 			};
 
 			var healIcon = CreateHeartTextureRect(HealFillHeartTexture);
-			healIcon.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
 			healIcon.Size = HeartSize;
 			healIcon.Position = new Vector2(0.0f, -HeartSize.Y);
 			healClip.AddChild(healIcon);

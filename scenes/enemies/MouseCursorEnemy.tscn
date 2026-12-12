@@ -20,7 +20,7 @@ ContactDamage = 0
 DetectionRange = 240.0
 ReceivesKnockback = false
 HitEffectScene = ExtResource("3_hit")
-RageZoneCount = 4
+RageChainLength = 4
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(5, 8)

@@ -210,12 +210,7 @@ position = Vector2(115, -74)
 
 [node name="LevelEnemyConfig" type="Node" parent="."]
 script = ExtResource("11_cfg")
-AllowSlime = true
-AllowKnight = true
-AllowProgrammer = false
-AllowMagnifier = false
-AllowFirewall = false
-AllowMouseCursor = false
+EnabledMonsters = 3
 
 [node name="LevelCampaignController" type="Node2D" parent="."]
 script = ExtResource("12_camp")

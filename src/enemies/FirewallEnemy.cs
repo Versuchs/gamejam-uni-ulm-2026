@@ -176,14 +176,9 @@ public partial class FirewallEnemy : EnemyBase
 				_minisDeployedThisStage = 0;
 				_rumbleTimer = 0.32f;
 				RebuildSegmentVisuals(ActiveSegments);
-				UpdateCollisionHeight();
-
-				// Stage transition: place the stage's mini-firewall(s) (max 1 per stage, 2 in the final stage)
-				Node2D activePlayer = GetActivePlayer();
-				if (activePlayer != null)
-				{
-					DeployMiniFirewalls(activePlayer, StageMiniLimit);
-				}
+				// Defer physics shape resize & mini-turret spawn so they never run during Area2D query flush!
+				CallDeferred(nameof(UpdateCollisionHeight));
+				CallDeferred(nameof(DeployStageMinisDeferred));
 			}
 
 			UpdateBossHud();
@@ -520,6 +515,20 @@ public partial class FirewallEnemy : EnemyBase
 			{
 				_activeMiniFirewalls.RemoveAt(i);
 			}
+		}
+	}
+
+	private void DeployStageMinisDeferred()
+	{
+		if (CurrentHp <= 0 || IsQueuedForDeletion())
+		{
+			return;
+		}
+
+		Node2D activePlayer = GetActivePlayer();
+		if (activePlayer != null)
+		{
+			DeployMiniFirewalls(activePlayer, StageMiniLimit);
 		}
 	}
 

@@ -144,6 +144,12 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 	{
 		IsShielded = true;
 		UpdateBossHud();
+		// Defer signal so LevelCampaignController spawns StaticBody2D pylons outside physics query flush!
+		CallDeferred(nameof(EmitShieldPhaseDeferred), phase);
+	}
+
+	private void EmitShieldPhaseDeferred(int phase)
+	{
 		EmitSignal(SignalName.ShieldPhaseTriggered, phase);
 	}
 

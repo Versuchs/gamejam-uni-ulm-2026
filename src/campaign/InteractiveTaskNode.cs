@@ -244,7 +244,7 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		}
 
 		IsCompleted = true;
-		CollisionLayer = 0u;
+		SetDeferred(CollisionObject2D.PropertyName.CollisionLayer, 0u);
 		SpawnBurst(new Color(0.45f, 1.0f, 0.72f, 1.0f), 1.45f);
 
 		if (_promptLabel != null)
