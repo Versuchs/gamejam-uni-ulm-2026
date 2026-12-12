@@ -33,4 +33,5 @@ theme/custom="uid://ctx23olbe5d23"
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"

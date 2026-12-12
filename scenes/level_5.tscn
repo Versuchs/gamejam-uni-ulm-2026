@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://c33qvhvr75otg"]
+
+[ext_resource type="Texture2D" uid="uid://cikjsu6jd3amc" path="res://assets/BugTiles.png" id="1_x4gu4"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w2wna"]
+texture = ExtResource("1_x4gu4")
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+3:0/0 = 0
+4:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_e224s"]
+sources/0 = SubResource("TileSetAtlasSource_w2wna")
+
+[node name="Level5" type="Node2D" unique_id=282252050]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=544332384]
+texture_filter = 1
+tile_set = SubResource("TileSet_e224s")
