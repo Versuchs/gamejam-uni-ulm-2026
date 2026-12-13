@@ -1,4 +1,4 @@
-﻿[gd_scene format=3]
+[gd_scene format=3]
 
 [ext_resource type="Texture2D" uid="uid://cikjsu6jd3amc" path="res://assets/terrain/BugTiles.png" id="1_grass"]
 [ext_resource type="Texture2D" uid="uid://b6lat4q68cu0k" path="res://assets/terrain/BugTilesDirt.png" id="2_dirt"]
