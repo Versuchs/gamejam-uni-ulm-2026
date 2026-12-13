@@ -352,12 +352,17 @@ public partial class CampaignHud : CanvasLayer
 
 	private void BuildObjectiveTracker()
 	{
-		_trackerPanel = CreateDarkPanel(new Color(0.08f, 0.09f, 0.15f, 0.80f), new Color(0.48f, 0.34f, 0.78f, 0.85f));
-		_trackerPanel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-		_trackerPanel.OffsetLeft = -212.0f;
-		_trackerPanel.OffsetRight = -6.0f;
-		_trackerPanel.OffsetTop = 6.0f;
-		_trackerPanel.OffsetBottom = 86.0f;
+		// Bottom-left panel occupying 2/5 (40%) of screen width
+		_trackerPanel = CreateDarkPanel(new Color(0.08f, 0.09f, 0.15f, 0.84f), new Color(0.48f, 0.34f, 0.78f, 0.88f));
+		_trackerPanel.AnchorLeft = 0.0f;
+		_trackerPanel.AnchorRight = 0.40f;
+		_trackerPanel.AnchorTop = 1.0f;
+		_trackerPanel.AnchorBottom = 1.0f;
+		_trackerPanel.GrowVertical = Control.GrowDirection.Begin;
+		_trackerPanel.OffsetLeft = 6.0f;
+		_trackerPanel.OffsetRight = -3.0f;
+		_trackerPanel.OffsetTop = -84.0f;
+		_trackerPanel.OffsetBottom = -6.0f;
 		_trackerPanel.MouseFilter = Control.MouseFilterEnum.Ignore;
 
 		var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -387,8 +392,8 @@ public partial class CampaignHud : CanvasLayer
 	{
 		_toastPanel = CreateDarkPanel(new Color(0.10f, 0.08f, 0.18f, 0.88f), new Color(0.55f, 1.0f, 0.82f, 0.90f));
 		_toastPanel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-		_toastPanel.OffsetLeft = 155.0f;
-		_toastPanel.OffsetRight = -220.0f;
+		_toastPanel.OffsetLeft = 140.0f;
+		_toastPanel.OffsetRight = -140.0f;
 		_toastPanel.OffsetTop = 6.0f;
 		_toastPanel.OffsetBottom = 28.0f;
 		_toastPanel.Visible = false;
@@ -403,12 +408,17 @@ public partial class CampaignHud : CanvasLayer
 
 	private void BuildDialogueBox()
 	{
+		// Bottom-right panel occupying the remaining 3/5 (60%) of screen width when visible
 		_dialoguePanel = CreateDarkPanel(new Color(0.06f, 0.07f, 0.13f, 0.92f), new Color(0.76f, 0.46f, 1.0f, 0.95f));
-		_dialoguePanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-		_dialoguePanel.OffsetLeft = 48.0f;
-		_dialoguePanel.OffsetRight = -48.0f;
-		_dialoguePanel.OffsetTop = -76.0f;
-		_dialoguePanel.OffsetBottom = -10.0f;
+		_dialoguePanel.AnchorLeft = 0.40f;
+		_dialoguePanel.AnchorRight = 1.0f;
+		_dialoguePanel.AnchorTop = 1.0f;
+		_dialoguePanel.AnchorBottom = 1.0f;
+		_dialoguePanel.GrowVertical = Control.GrowDirection.Begin;
+		_dialoguePanel.OffsetLeft = 3.0f;
+		_dialoguePanel.OffsetRight = -6.0f;
+		_dialoguePanel.OffsetTop = -84.0f;
+		_dialoguePanel.OffsetBottom = -6.0f;
 		_dialoguePanel.Visible = false;
 		_dialoguePanel.MouseFilter = Control.MouseFilterEnum.Ignore;
 

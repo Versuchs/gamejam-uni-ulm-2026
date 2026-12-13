@@ -184,11 +184,12 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		{
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		barRoot.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-		barRoot.OffsetLeft = -155.0f;
-		barRoot.OffsetRight = 155.0f;
-		barRoot.OffsetTop = -34.0f;
-		barRoot.OffsetBottom = -8.0f;
+		// Top-right placement so the Boss HP bar never overlaps the bottom tracker or dialogue box
+		barRoot.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+		barRoot.OffsetLeft = -318.0f;
+		barRoot.OffsetRight = -8.0f;
+		barRoot.OffsetTop = 8.0f;
+		barRoot.OffsetBottom = 34.0f;
 
 		_bossTitleLabel = new Label
 		{
