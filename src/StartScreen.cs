@@ -29,7 +29,7 @@ public partial class StartScreen : Control
 		}
 		else
 		{
-			GetTree().ChangeSceneToFile("res://scenes/level_1.tscn");
+			GetTree().ChangeSceneToFile(StoryIntro.ScenePath);
 		}
 	}
 
