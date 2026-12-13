@@ -1,0 +1,50 @@
+using Godot;
+
+public static class AudioSettings
+{
+	public const string Master = "Master";
+	public const string Music = "Music";
+	public const string Effects = "SFX";
+
+	private const string Path = "user://audio.cfg";
+	private static readonly string[] Buses = { Master, Music, Effects };
+
+	public static int GetVolume(string bus)
+	{
+		return Mathf.RoundToInt(AudioServer.GetBusVolumeLinear(AudioServer.GetBusIndex(bus)) * 100);
+	}
+
+	public static void SetVolume(string bus, int percent)
+	{
+		AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex(bus), Mathf.Clamp(percent, 0, 100) / 100.0f);
+	}
+
+	public static void Load()
+	{
+		using var config = new ConfigFile();
+		if (config.Load(Path) != Error.Ok)
+		{
+			return;
+		}
+
+		foreach (string bus in Buses)
+		{
+			SetVolume(bus, config.GetValue("volume", bus, 100).AsInt32());
+		}
+	}
+
+	public static void Save()
+	{
+		using var config = new ConfigFile();
+		foreach (string bus in Buses)
+		{
+			config.SetValue("volume", bus, GetVolume(bus));
+		}
+
+		Error error = config.Save(Path);
+		if (error != Error.Ok)
+		{
+			GD.PushWarning($"Could not save audio settings ({error}).");
+		}
+	}
+}

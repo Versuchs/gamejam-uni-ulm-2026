@@ -213,6 +213,7 @@ public partial class MouseCursorEnemy : EnemyBase
 
 	private void OpenContextMenu()
 	{
+		Sfx.MouseClick.Play(this);
 		if (IsEnraged)
 		{
 			// In Rage Mode: alternate between Rage Chain and Copy & Paste!

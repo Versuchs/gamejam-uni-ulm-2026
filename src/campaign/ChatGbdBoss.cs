@@ -722,6 +722,7 @@ public partial class ChatGbdBoss : EnemyBase
 
 		_currentAttack = chosen;
 		_lastAttack = chosen;
+		Sfx.ChatGbdAttack.Play(this);
 
 		if (chosen == AttackPattern.ThinkingShield)
 		{
@@ -926,6 +927,7 @@ public partial class ChatGbdBoss : EnemyBase
 	private void OnPromptUltraTriggered()
 	{
 		_activePromptTarget = null;
+		Sfx.ChatGbdAttack.Play(this, pitch: 0.8f);
 		_ultraFlashTimer = 0.65f;
 		SetFloatingStatus("ULTRA PROMPT EXECUTED!!", new Color(1.0f, 0.16f, 0.28f, 1.0f));
 		EmitSignal(SignalName.PromptMessageEmitted, IsProMode ? "ChatGBD PRO" : "ChatGBD",
@@ -1026,6 +1028,7 @@ public partial class ChatGbdBoss : EnemyBase
 					_hoverBaseY = midSpot.Y;
 					SpawnBurstFx(GlobalPosition, new Color(1.0f, 0.30f, 0.45f, 1.0f), 1.0f);
 
+					Sfx.ChatGbdAttack.Play(this);
 					SpawnPromptRingAround(player.GlobalPosition, count: 6, radius: 82.0f,
 						windup: 0.66f, speed: 172.0f, withFakes: false, angleOffset: Mathf.Pi / 6.0f);
 					_attackStep = 2;

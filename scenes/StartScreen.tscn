@@ -136,6 +136,7 @@ horizontal_alignment = 1
 stream = ExtResource("3_a0vbq")
 volume_db = -12.636
 autoplay = true
+bus = &"Music"
 
 [connection signal="pressed" from="VBoxContainer/New Game" to="." method="_on_new_game_pressed"]
 [connection signal="pressed" from="VBoxContainer/Continue" to="." method="_on_continue_pressed"]

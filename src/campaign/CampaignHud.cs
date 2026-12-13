@@ -302,7 +302,24 @@ public partial class CampaignHud : CanvasLayer
 			_completeNextBtn.Text = isHardMode ? $"Next -> X{displayIdx + 1}" : $"Next -> Level {displayIdx + 1}";
 		}
 
-		_completeOverlay.Visible = true;
+		if (levelNumber == 5 && isFinalVictory)
+		{
+			var ending = GD.Load<PackedScene>("res://scenes/StoryEnding.tscn").Instantiate<StoryEnding>();
+			// The comic covers the paused arena. Its final panel stays behind the results.
+			SetProcessUnhandledInput(false);
+			ending.Finished += () =>
+			{
+				MoveChild(_completeOverlay, -1);
+				_completeOverlay.Show();
+				Input.MouseMode = Input.MouseModeEnum.Visible;
+				SetProcessUnhandledInput(true);
+			};
+			AddChild(ending);
+		}
+		else
+		{
+			_completeOverlay.Show();
+		}
 	}
 
 	private void HandleDialogueAdvanceInput()

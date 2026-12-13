@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/environment/ComicClearing.tscn" id="clearing"]
+[ext_resource type="Texture2D" path="res://assets/terrain/BugTiles.png" id="earth"]
+[ext_resource type="Texture2D" path="res://assets/player/idl.png" id="moth"]
+[ext_resource type="Script" path="res://src/StoryIntro.cs" id="script"]
+[ext_resource type="AudioStream" path="res://assets/audio/StartScreen.mp3" id="music"]
+
+[node name="StoryIntro" instance=ExtResource("clearing")]
+script = ExtResource("script")
+
+[node name="BrokenGround" type="Node2D" parent="Border/Picture/Clearing"]
+visible = false
+position = Vector2(306, 204)
+
+[node name="DamagedTile" type="Sprite2D" parent="Border/Picture/Clearing/BrokenGround"]
+position = Vector2(-4, 0)
+scale = Vector2(1.5, 1)
+texture = ExtResource("earth")
+centered = false
+region_enabled = true
+region_rect = Rect2(48, 0, 16, 16)
+
+[node name="DisplacedLip" type="Sprite2D" parent="Border/Picture/Clearing/BrokenGround"]
+position = Vector2(-11, -2)
+scale = Vector2(2.25, 1)
+texture = ExtResource("earth")
+centered = false
+region_enabled = true
+region_rect = Rect2(55, 0, 16, 2)
+
+[node name="BrokenEdge" type="Sprite2D" parent="Border/Picture/Clearing/BrokenGround"]
+position = Vector2(-2, -7)
+scale = Vector2(1.65, 1.2)
+texture = ExtResource("earth")
+centered = false
+region_enabled = true
+region_rect = Rect2(64, 3, 14, 3)
+
+[node name="TornRow" type="Sprite2D" parent="Border/Picture/Clearing/BrokenGround"]
+position = Vector2(-5, -12)
+texture = ExtResource("earth")
+centered = false
+region_enabled = true
+region_rect = Rect2(53, 0, 13, 2)
+
+[node name="SplitRow" type="Sprite2D" parent="Border/Picture/Clearing/BrokenGround"]
+position = Vector2(15, -15)
+texture = ExtResource("earth")
+centered = false
+region_enabled = true
+region_rect = Rect2(70, 3, 6, 2)
+
+[node name="BrokenMoth" type="Node2D" parent="Border/Picture/Clearing"]
+visible = false
+position = Vector2(300, 204)
+scale = Vector2(1.65, 1.65)
+
+[node name="Feet" type="Sprite2D" parent="Border/Picture/Clearing/BrokenMoth"]
+position = Vector2(0, -7)
+texture = ExtResource("moth")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 25, 16, 7)
+
+[node name="Body" type="Sprite2D" parent="Border/Picture/Clearing/BrokenMoth"]
+position = Vector2(-2, -18)
+texture = ExtResource("moth")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 14, 16, 11)
+modulate = Color(0.81, 0.99, 1, 1)
+
+[node name="Wings" type="Sprite2D" parent="Border/Picture/Clearing/BrokenMoth"]
+position = Vector2(3, -22)
+texture = ExtResource("moth")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 10, 16, 4)
+modulate = Color(1, 0.67, 0.86, 1)
+
+[node name="Face" type="Sprite2D" parent="Border/Picture/Clearing/BrokenMoth"]
+position = Vector2(0, -32)
+texture = ExtResource("moth")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 10)
+
+[node name="Moth" type="Sprite2D" parent="Border/Picture/Clearing"]
+visible = false
+position = Vector2(300, 151.2)
+scale = Vector2(1.65, 1.65)
+texture = ExtResource("moth")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 32)
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("music")
+volume_db = -16.0
+autoplay = true

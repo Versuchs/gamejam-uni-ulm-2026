@@ -1,0 +1,279 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/terrain/night_sky_base.png" id="sky"]
+[ext_resource type="Texture2D" path="res://assets/terrain/night_stars.png" id="stars"]
+[ext_resource type="Texture2D" path="res://assets/terrain/night_clouds_far.png" id="far"]
+[ext_resource type="Texture2D" path="res://assets/terrain/night_clouds_mid.png" id="mid"]
+[ext_resource type="Texture2D" path="res://assets/terrain/night_motes.png" id="motes"]
+[ext_resource type="Texture2D" path="res://assets/terrain/BugTree.png" id="trees"]
+[ext_resource type="Texture2D" path="res://assets/terrain/BugGrass.png" id="grass"]
+[ext_resource type="Texture2D" path="res://assets/terrain/BugTiles.png" id="earth"]
+[ext_resource type="Texture2D" path="res://assets/terrain/BugTilesDirt.png" id="soil"]
+[ext_resource type="Texture2D" path="res://assets/environment/light_lamp.png" id="lamp"]
+[ext_resource type="Texture2D" path="res://assets/environment/light_glow.png" id="glow"]
+[ext_resource type="Texture2D" path="res://assets/enemies/yellow_knight_walk.png" id="knight"]
+
+[node name="ComicClearing" type="ColorRect"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.035, 0.032, 0.055, 1)
+
+[node name="Border" type="ColorRect" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -282.0
+offset_right = 282.0
+offset_top = -130.0
+offset_bottom = 130.0
+mouse_filter = 2
+color = Color(0.82, 0.80, 0.74, 1)
+
+[node name="Picture" type="Control" parent="Border"]
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 562.0
+offset_bottom = 258.0
+clip_contents = true
+mouse_filter = 2
+texture_filter = 1
+
+[node name="Clearing" type="Node2D" parent="Border/Picture"]
+
+[node name="Sky" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(-88, -33)
+scale = Vector2(2, 1.7)
+texture = ExtResource("sky")
+centered = false
+modulate = Color(0.84, 0.82, 0.9, 1)
+
+[node name="Stars" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(0, -12)
+scale = Vector2(1.6, 1.35)
+texture = ExtResource("stars")
+centered = false
+modulate = Color(0.95, 0.84, 0.77, 0.75)
+
+[node name="Ridge" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(-10, -9)
+scale = Vector2(1.65, 1.4)
+texture = ExtResource("far")
+centered = false
+modulate = Color(0.61, 0.61, 0.76, 1)
+
+[node name="NearRidge" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(-15, -24)
+scale = Vector2(1.7, 1.38)
+texture = ExtResource("mid")
+centered = false
+modulate = Color(0.63, 0.65, 0.75, 1)
+
+[node name="WestCopse" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(23, 68)
+scale = Vector2(2, 2)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(48, 0, 48, 64)
+modulate = Color(0.2, 0.23, 0.38, 1)
+
+[node name="WestCopseBack" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(-14, 84)
+scale = Vector2(1.75, 1.75)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 48, 64)
+modulate = Color(0.22, 0.26, 0.38, 1)
+
+[node name="EastCopse" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(414, 87)
+scale = Vector2(1.8, 1.8)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(48, 0, 48, 64)
+modulate = Color(0.17, 0.22, 0.34, 1)
+
+[node name="FarRightTree" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(481, 65)
+scale = Vector2(2.1, 2.1)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 48, 64)
+modulate = Color(0.19, 0.25, 0.36, 1)
+
+[node name="WestOak" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(57, 31)
+scale = Vector2(2.7, 2.7)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 48, 64)
+modulate = Color(0.47, 0.5, 0.56, 1)
+
+[node name="EastOak" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(466, 44)
+scale = Vector2(2.5, 2.5)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 48, 64)
+flip_h = true
+modulate = Color(0.37, 0.4, 0.5, 1)
+
+[node name="Fireflies" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(2, 27)
+scale = Vector2(1.55, 0.95)
+texture = ExtResource("motes")
+centered = false
+modulate = Color(0.83, 0.8, 0.54, 0.62)
+
+[node name="WarmPool" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(253, 45)
+scale = Vector2(3.0, 3.0)
+texture = ExtResource("glow")
+centered = false
+modulate = Color(1, 0.8, 0.56, 0.8)
+
+[node name="Lamp" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(334, 140)
+scale = Vector2(2, 2)
+texture = ExtResource("lamp")
+centered = false
+
+[node name="Knight" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(186, 140)
+scale = Vector2(2, 2)
+texture = ExtResource("knight")
+centered = false
+region_enabled = true
+region_rect = Rect2(16, 0, 16, 32)
+flip_h = true
+modulate = Color(0.8, 0.77, 0.81, 1)
+
+[node name="Soil" type="NinePatchRect" parent="Border/Picture/Clearing"]
+offset_left = -10.0
+offset_top = 216
+offset_right = 575.0
+offset_bottom = 276
+mouse_filter = 2
+texture = ExtResource("soil")
+region_rect = Rect2(0, 0, 16, 16)
+axis_stretch_horizontal = 1
+axis_stretch_vertical = 1
+modulate = Color(0.37, 0.30, 0.38, 1)
+
+[node name="Verge" type="NinePatchRect" parent="Border/Picture/Clearing"]
+offset_left = -10.0
+offset_top = 204
+offset_right = 575.0
+offset_bottom = 220
+mouse_filter = 2
+texture = ExtResource("earth")
+region_rect = Rect2(0, 0, 16, 16)
+axis_stretch_horizontal = 1
+axis_stretch_vertical = 1
+modulate = Color(0.66, 0.62, 0.66, 1)
+
+[node name="Grass1" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(10, 184.0)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass2" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(38, 188)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass3" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(82, 172)
+scale = Vector2(2, 2)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass4" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(146, 191.2)
+scale = Vector2(0.8, 0.8)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass5" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(246, 188)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass6" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(263, 181.6)
+scale = Vector2(1.4, 1.4)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass7" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(356, 188)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass8" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(411, 172)
+scale = Vector2(2, 2)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="Grass9" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(499, 181.6)
+scale = Vector2(1.4, 1.4)
+texture = ExtResource("grass")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+modulate = Color(0.6, 0.62, 0.65, 1)
+
+[node name="LeftForeground" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(-97, -79)
+scale = Vector2(4.7, 4.7)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 48, 64)
+modulate = Color(0.095, 0.105, 0.16, 1)
+z_index = 1
+
+[node name="RightForeground" type="Sprite2D" parent="Border/Picture/Clearing"]
+position = Vector2(526, -56)
+scale = Vector2(4.2, 4.2)
+texture = ExtResource("trees")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 48, 64)
+flip_h = true
+modulate = Color(0.11, 0.12, 0.17, 1)
+z_index = 1

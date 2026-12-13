@@ -83,7 +83,7 @@ public partial class Global : Node
         CurrentLevel = 1;
         UnlockedLevel = Mathf.Max(1, UnlockedLevel);
         SaveGame();
-        LoadLevel(1);
+        GetTree().ChangeSceneToFile(StoryIntro.ScenePath);
     }
 
     public void ContinueGame()
@@ -159,6 +159,8 @@ public partial class Global : Node
     public override void _Ready()
     {
         Instance = this;
+        AudioSettings.Load();
+        Sfx.ConnectMenuButtons(this);
         LoadGame();
     }
 
