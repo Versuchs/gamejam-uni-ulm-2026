@@ -85,7 +85,7 @@ public partial class CodeProjectile : Area2D
 			return;
 		}
 
-		if (lower.Contains("doesdamage=false") || lower.Contains("damage=0") || lower.Contains("harmless") || lower.StartsWith("//"))
+		if (lower.Contains("doesdamage=false") || lower.Contains("dmg=false") || lower.Contains("damage=0") || lower.Contains("harmless") || lower.StartsWith("//"))
 		{
 			damage = 0;
 			kind = CodeEffectKind.NoDamage;
@@ -121,13 +121,13 @@ public partial class CodeProjectile : Area2D
 			return;
 		}
 
-		// Longer code => higher damage!
+		// Longer / crash code => higher damage (keeps compact heavy snippets threatening without giant hitboxes!)
 		kind = CodeEffectKind.DirectDamage;
-		if (code.Length >= 38)
+		if (code.Length >= 30)
 		{
 			damage = 3;
 		}
-		else if (code.Length >= 22)
+		else if (code.Length >= 14 || lower.Contains("crash"))
 		{
 			damage = 2;
 		}
@@ -155,17 +155,19 @@ public partial class CodeProjectile : Area2D
 		};
 
 		_accentColor = textColor;
+		_codeLabel.AddThemeFontSizeOverride("font_size", 4);
 		_codeLabel.AddThemeColorOverride("font_color", textColor);
 		_codeLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.04f, 0.10f, 0.98f));
-		_codeLabel.AddThemeConstantOverride("outline_size", 2);
+		_codeLabel.AddThemeConstantOverride("outline_size", 1);
 
-		float width = Mathf.Clamp(_codeText.Length * 4.2f + 4.0f, 28.0f, 140.0f);
-		float height = 8.0f;
+		// Compact, fair, pixel-snapped dimensions so the player can genuinely weave & jump between code shots!
+		float width = Mathf.Floor(Mathf.Clamp(_codeText.Length * 3.1f + 4.0f, 18.0f, 52.0f) / 2.0f) * 2.0f;
+		float height = 6.0f;
 
-		_codeLabel.Position = new Vector2(-width * 0.5f, -height * 0.5f - 1.0f);
-		_codeLabel.Size = new Vector2(width, height + 2.0f);
+		_codeLabel.Position = new Vector2(-width * 0.5f, -height * 0.5f - 1.5f);
+		_codeLabel.Size = new Vector2(width, height + 3.0f);
 
-		_hitboxSize = new Vector2(width - 2.0f, height);
+		_hitboxSize = new Vector2(Mathf.Max(14.0f, width - 4.0f), height - 1.0f);
 		if (_collision.Shape is RectangleShape2D rect)
 		{
 			var uniqueRect = (RectangleShape2D)rect.Duplicate();
@@ -179,10 +181,9 @@ public partial class CodeProjectile : Area2D
 	public override void _Draw()
 	{
 		Rect2 box = new Rect2(-_hitboxSize * 0.5f, _hitboxSize);
-		Color fill = new Color(_accentColor.R, _accentColor.G, _accentColor.B, 0.14f);
-		Color border = new Color(_accentColor.R, _accentColor.G, _accentColor.B, 0.42f);
-		DrawRect(box, fill, true);
-		DrawRect(box, border, false, 1.0f);
+		Color fill = new Color(0.05f, 0.06f, 0.11f, 0.58f);
+		Color border = new Color(_accentColor.R, _accentColor.G, _accentColor.B, 0.72f);
+		PixelArtDraw.PixelBox(this, box, fill, border, 1.0f);
 	}
 
 	private void OnBodyEntered(Node2D body)

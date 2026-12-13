@@ -6,9 +6,11 @@
 [ext_resource type="Texture2D" uid="uid://s1yj8i1txech" path="res://assets/terrain/BugWaterPlain.png" id="4_5xbjy"]
 [ext_resource type="Texture2D" uid="uid://xvghun1jiepp" path="res://assets/terrain/BugGrass.png" id="6_fcfvj"]
 [ext_resource type="Texture2D" uid="uid://cpog21pxwtotu" path="res://assets/terrain/BugTree.png" id="7_pa8r4"]
-[ext_resource type="PackedScene" uid="uid://eh88m0uigqat" path="res://scenes/player/Player.tscn" id="7_pa8r4"]
+[ext_resource type="PackedScene" uid="uid://eh88m0uigqat" path="res://scenes/player/Player.tscn" id="10_player"]
 [ext_resource type="PackedScene" path="res://scenes/environment/NightSkyBackground.tscn" id="8_nightsky"]
 [ext_resource type="PackedScene" path="res://scenes/environment/LightSource.tscn" id="9_light"]
+[ext_resource type="Script" path="res://src/enemies/LevelEnemyConfig.cs" id="11_cfg"]
+[ext_resource type="Script" path="res://src/campaign/LevelCampaignController.cs" id="12_camp"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_014kd"]
 texture = ExtResource("1_014kd")
@@ -203,8 +205,13 @@ tile_set = SubResource("TileSet_w2gx5")
 [node name="LightSource" parent="." unique_id=186515596 instance=ExtResource("9_light")]
 position = Vector2(184, -64)
 
-[node name="LightSource2" parent="." unique_id=1234888679 instance=ExtResource("9_light")]
-position = Vector2(184, -64)
-
-[node name="CharacterBody2D" parent="." unique_id=246332563 instance=ExtResource("7_pa8r4")]
+[node name="CharacterBody2D" parent="." unique_id=246332563 instance=ExtResource("10_player")]
 position = Vector2(115, -74)
+
+[node name="LevelEnemyConfig" type="Node" parent="."]
+script = ExtResource("11_cfg")
+EnabledMonsters = 3
+
+[node name="LevelCampaignController" type="Node2D" parent="."]
+script = ExtResource("12_camp")
+LevelNumber = 1

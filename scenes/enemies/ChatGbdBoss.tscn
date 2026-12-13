@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/campaign/ChatGbdBoss.cs" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/enemies/chadgibd.png" id="2_tex"]
+[ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="3_hit"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/CodeProjectile.tscn" id="4_code"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 20.0
+
+[node name="ChatGbdBoss" type="CharacterBody2D"]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_script")
+EnemyTexture = ExtResource("2_tex")
+SpriteScale = Vector2(0.76, 0.76)
+MaxHp = 48
+ContactDamage = 0
+DetectionRange = 640.0
+ReceivesKnockback = false
+HitEffectScene = ExtResource("3_hit")
+CodeProjectileScene = ExtResource("4_code")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+scale = Vector2(0.76, 0.76)
+texture_filter = 1
+texture = ExtResource("2_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="HpBarBg" type="ColorRect" parent="."]
+visible = false
+offset_left = -12.0
+offset_top = -24.0
+offset_right = 12.0
+offset_bottom = -22.0
+color = Color(0.08, 0.12, 0.14, 0.9)
+
+[node name="HpBarFill" type="ColorRect" parent="HpBarBg"]
+offset_right = 24.0
+offset_bottom = 2.0
+color = Color(0.18, 0.9, 0.68, 1)

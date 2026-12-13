@@ -7,6 +7,8 @@ public partial class FlameWallWave : CharacterBody2D
 	[Export] public float MaxDistance { get; set; } = 260.0f;
 	[Export] public float Lifetime { get; set; } = 3.0f;
 
+	public bool IsHighBarrier { get; private set; }
+
 	private float _direction = -1.0f;
 	private float _gravity;
 	private float _distanceTraveled;
@@ -14,12 +16,13 @@ public partial class FlameWallWave : CharacterBody2D
 	private Sprite2D _sprite;
 	private Area2D _hitbox;
 
-	public void Initialize(float directionX, float speed, int damage, float maxDistance)
+	public void Initialize(float directionX, float speed, int damage, float maxDistance, bool isHighBarrier = false)
 	{
 		_direction = directionX >= 0.0f ? 1.0f : -1.0f;
 		Speed = speed;
 		Damage = damage;
 		MaxDistance = maxDistance;
+		IsHighBarrier = isHighBarrier;
 	}
 
 	public override void _Ready()
@@ -48,6 +51,11 @@ public partial class FlameWallWave : CharacterBody2D
 		if (_sprite != null)
 		{
 			_sprite.FlipH = _direction > 0.0f;
+			if (IsHighBarrier)
+			{
+				// Distinct glowing plasma-violet/blue tint so players instantly recognize walk-under High Barriers!
+				_sprite.Modulate = new Color(0.75f, 0.52f, 1.45f, 1.0f);
+			}
 		}
 
 		if (_hitbox != null)
@@ -62,7 +70,12 @@ public partial class FlameWallWave : CharacterBody2D
 		_elapsed += dt;
 
 		Vector2 vel = Velocity;
-		if (!IsOnFloor())
+		if (IsHighBarrier)
+		{
+			// High floating barrier glides smoothly above head height (walk/run underneath!)
+			vel.Y = 0.0f;
+		}
+		else if (!IsOnFloor())
 		{
 			vel.Y += _gravity * dt;
 		}
@@ -109,21 +122,34 @@ public partial class FlameWallWave : CharacterBody2D
 
 	public override void _Process(double delta)
 	{
-		if (_sprite == null)
+		if (_sprite != null)
 		{
-			return;
-		}
+			bool blink = ((int)(_elapsed * 20.0f) % 2) == 0;
+			float flicker = blink ? 1.08f : 0.90f;
+			_sprite.Scale = new Vector2(1.0f, flicker);
 
-		float flicker = 0.90f + 0.16f * Mathf.Sin(_elapsed * 32.0f);
-		_sprite.Scale = new Vector2(1.0f, flicker);
+			Color baseCol = IsHighBarrier
+				? (blink ? new Color(0.95f, 0.68f, 1.65f, 1.0f) : new Color(0.65f, 0.45f, 1.35f, 1.0f))
+				: (blink ? new Color(1.38f, 1.15f, 0.85f, 1.0f) : new Color(1.0f, 0.72f, 0.55f, 1.0f));
 
-		if (_distanceTraveled > MaxDistance * 0.82f)
-		{
-			float fade = 1.0f - Mathf.Clamp((_distanceTraveled - MaxDistance * 0.82f) / (MaxDistance * 0.18f), 0.0f, 1.0f);
-			Color mod = _sprite.Modulate;
-			mod.A = fade;
-			_sprite.Modulate = mod;
+			if (_distanceTraveled > MaxDistance * 0.82f)
+			{
+				baseCol.A = 1.0f - Mathf.Clamp((_distanceTraveled - MaxDistance * 0.82f) / (MaxDistance * 0.18f), 0.0f, 1.0f);
+			}
+			_sprite.Modulate = baseCol;
 		}
+		QueueRedraw();
+	}
+
+	public override void _Draw()
+	{
+		// Blinking pixel-art ground ember trail beneath sliding flame wave!
+		bool blink = ((int)(_elapsed * 20.0f) % 2) == 0;
+		Color emberCol = IsHighBarrier
+			? (blink ? new Color(0.82f, 0.55f, 1.0f, 0.90f) : new Color(0.45f, 0.85f, 1.0f, 0.55f))
+			: (blink ? new Color(1.0f, 0.88f, 0.32f, 0.95f) : new Color(1.0f, 0.30f, 0.12f, 0.65f));
+		DrawRect(new Rect2(-8.0f, -2.0f, 16.0f, 2.0f), emberCol, true);
+		DrawRect(new Rect2(-_direction * 10.0f, -4.0f, 2.0f, 2.0f), emberCol, true);
 	}
 
 	private void OnHitboxBodyEntered(Node2D body)

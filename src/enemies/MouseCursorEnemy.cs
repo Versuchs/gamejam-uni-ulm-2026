@@ -21,6 +21,13 @@ public partial class MouseCursorEnemy : EnemyBase
 		ExecuteDelete
 	}
 
+	private enum CursorCommand
+	{
+		Delete = 0,
+		CopyPaste = 1,
+		RageChain = 2
+	}
+
 	private sealed class ActiveSelectionZone
 	{
 		public SelectionShape Shape;
@@ -33,6 +40,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		public float PhaseTimer;
 		public float PhaseDuration;
 		public bool IsRageZone;
+		public bool SpawnPasteOnLock;
+		public bool IsPasteEcho;
+		public Vector2 PasteSourceWorld;
 		public bool HitPlayer;
 	}
 
@@ -53,18 +63,26 @@ public partial class MouseCursorEnemy : EnemyBase
 	[Export(PropertyHint.Range, "3,5,1")] public int RageChainLength { get; set; } = 4;
 	[Export] public float RageChainStepGap { get; set; } = 0.14f;
 	[Export] public float RageChainCooldown { get; set; } = 0.90f;
+	[Export] public float NotRespondingDuration { get; set; } = 1.55f;
+	[Export] public float ContextMenuDuration { get; set; } = 0.52f;
 
 	public bool IsEnraged => CurrentHp > 0 && CurrentHp <= MaxHp / 2;
+	public bool IsNotResponding => _notRespondingTimer > 0.0f;
 
 	private readonly List<ActiveSelectionZone> _zones = new();
 	private ActiveSelectionZone _currentlyDrawingZone;
 	private int _chainRemaining;
 	private float _spawnTimer;
 	private float _time;
+	private float _contextMenuTimer;
+	private CursorCommand _pendingCommand = CursorCommand.Delete;
+	private Vector2 _contextMenuWorldPos;
+	private float _notRespondingTimer;
 	private Vector2 _smoothedPlayerVel;
 	private float _lastMoveDirX;
 	private float _playerIdleTimer = 1.0f;
 	private Label _rageLabel;
+	private Font _uiFont;
 
 	protected override void OnEnemyReady()
 	{
@@ -83,6 +101,7 @@ public partial class MouseCursorEnemy : EnemyBase
 		{
 			_rageLabel.Visible = false;
 		}
+		_uiFont = GD.Load<Font>("res://assets/fonts/PeaberryDoublespace.ttf") ?? ThemeDB.FallbackFont;
 		_spawnTimer = 0.45f;
 	}
 
@@ -119,6 +138,28 @@ public partial class MouseCursorEnemy : EnemyBase
 		// 1. Update all active zones independently
 		UpdateActiveZones(dt, player);
 
+		// 1b. "Keine Rückmeldung..." (Not Responding) freeze window after a Rage Chain!
+		if (_notRespondingTimer > 0.0f)
+		{
+			_notRespondingTimer = Mathf.Max(0.0f, _notRespondingTimer - dt);
+			UpdateVisualState();
+			QueueRedraw();
+			return;
+		}
+
+		// 1c. Right-Click Context Menu telegraphing right before launching an attack!
+		if (_contextMenuTimer > 0.0f)
+		{
+			_contextMenuTimer -= dt;
+			if (_contextMenuTimer <= 0.0f && player != null)
+			{
+				ExecutePendingCommand(player);
+			}
+			UpdateVisualState();
+			QueueRedraw();
+			return;
+		}
+
 		// 2. If currently drawing a shape, zip the cursor tip rapidly along EVERY edge of the contour!
 		if (_currentlyDrawingZone != null)
 		{
@@ -147,20 +188,16 @@ public partial class MouseCursorEnemy : EnemyBase
 				_spawnTimer -= dt;
 				if (_spawnTimer <= 0.0f)
 				{
-					if (IsEnraged)
+					if (IsEnraged && _chainRemaining > 0)
 					{
-						if (_chainRemaining <= 0)
-						{
-							_chainRemaining = GD.RandRange(3, Mathf.Clamp(RageChainLength + 1, 3, 5));
-						}
-
-						StartDrawingZone(player, isRage: true);
+						// Already mid-chain -> draw next zone immediately without re-opening context menu
+						StartDrawingZone(player, isRage: true, spawnPasteOnLock: false);
 						_chainRemaining--;
 					}
-					else if (_zones.Count == 0)
+					else if (_zones.Count == 0 || IsEnraged)
 					{
-						_chainRemaining = 0;
-						StartDrawingZone(player, isRage: false);
+						// Open the retro Right-Click Context Menu to clearly telegraph the next attack!
+						OpenContextMenu();
 					}
 				}
 			}
@@ -174,7 +211,46 @@ public partial class MouseCursorEnemy : EnemyBase
 		QueueRedraw();
 	}
 
-	private void StartDrawingZone(Node2D player, bool isRage)
+	private void OpenContextMenu()
+	{
+		if (IsEnraged)
+		{
+			// In Rage Mode: alternate between Rage Chain and Copy & Paste!
+			_pendingCommand = GD.Randf() < 0.62f ? CursorCommand.RageChain : CursorCommand.CopyPaste;
+		}
+		else
+		{
+			// Normal Mode: mix standard Delete and Copy & Paste!
+			_pendingCommand = GD.Randf() < 0.50f ? CursorCommand.CopyPaste : CursorCommand.Delete;
+		}
+
+		_contextMenuWorldPos = GlobalPosition + new Vector2(8.0f, -6.0f);
+		_contextMenuTimer = ContextMenuDuration;
+	}
+
+	private void ExecutePendingCommand(Node2D player)
+	{
+		switch (_pendingCommand)
+		{
+			case CursorCommand.RageChain:
+				_chainRemaining = GD.RandRange(3, Mathf.Clamp(RageChainLength, 3, 4));
+				StartDrawingZone(player, isRage: true, spawnPasteOnLock: false);
+				_chainRemaining--;
+				break;
+
+			case CursorCommand.CopyPaste:
+				_chainRemaining = 0;
+				StartDrawingZone(player, isRage: IsEnraged, spawnPasteOnLock: true);
+				break;
+
+			default:
+				_chainRemaining = 0;
+				StartDrawingZone(player, isRage: false, spawnPasteOnLock: false);
+				break;
+		}
+	}
+
+	private void StartDrawingZone(Node2D player, bool isRage, bool spawnPasteOnLock)
 	{
 		float playerSpeed = player is CharacterBody2D pBody ? Mathf.Abs(pBody.Velocity.X) : 0.0f;
 		SelectionShape shape;
@@ -225,11 +301,53 @@ public partial class MouseCursorEnemy : EnemyBase
 			PhaseTimer = drawDur,
 			PhaseDuration = drawDur,
 			IsRageZone = isRage,
+			SpawnPasteOnLock = spawnPasteOnLock,
+			IsPasteEcho = false,
 			HitPlayer = false
 		};
 
 		_zones.Add(zone);
 		_currentlyDrawingZone = zone;
+	}
+
+	private void SpawnPasteEchoZone(ActiveSelectionZone source, Node2D player)
+	{
+		float dirX = !Mathf.IsZeroApprox(_lastMoveDirX) ? _lastMoveDirX : (GD.Randf() < 0.5f ? 1.0f : -1.0f);
+		if (player != null && Mathf.Abs(player.GlobalPosition.X - source.CenterWorld.X) > 10.0f)
+		{
+			dirX = Mathf.Sign(player.GlobalPosition.X - source.CenterWorld.X);
+		}
+
+		Vector2 pasteCenter = source.CenterWorld + new Vector2(dirX * (source.Radius * 2.05f), (float)GD.RandRange(-10.0, 6.0));
+		Vector2[] contour = BuildClosedContour(source.Shape, pasteCenter, source.Radius);
+		float[] cumLen = new float[contour.Length];
+		float total = 0.0f;
+		cumLen[0] = 0.0f;
+		for (int i = 1; i < contour.Length; i++)
+		{
+			total += contour[i - 1].DistanceTo(contour[i]);
+			cumLen[i] = total;
+		}
+
+		var echo = new ActiveSelectionZone
+		{
+			Shape = source.Shape,
+			CenterWorld = pasteCenter,
+			Radius = source.Radius,
+			ContourWorld = contour,
+			CumulativeLengths = cumLen,
+			TotalPerimeter = Mathf.Max(1.0f, total),
+			Phase = ZonePhase.WarningLock,
+			PhaseDuration = LockDuration * 1.32f, // generous warning so the Ctrl+V Paste is super fair & readable!
+			PhaseTimer = LockDuration * 1.32f,
+			IsRageZone = source.IsRageZone,
+			SpawnPasteOnLock = false,
+			IsPasteEcho = true,
+			PasteSourceWorld = source.CenterWorld,
+			HitPlayer = false
+		};
+
+		_zones.Add(echo);
 	}
 
 	private Vector2 ComputeMovementLead(bool forZone, bool isRage)
@@ -297,13 +415,24 @@ public partial class MouseCursorEnemy : EnemyBase
 					z.PhaseDuration = z.IsRageZone ? LockDuration * 0.90f : LockDuration;
 					z.PhaseTimer = z.PhaseDuration;
 
+					if (z.SpawnPasteOnLock)
+					{
+						z.SpawnPasteOnLock = false;
+						SpawnPasteEchoZone(z, player);
+					}
+
 					if (_currentlyDrawingZone == z)
 					{
 						_currentlyDrawingZone = null;
-						// Immediately chase & start next zone in chain (or enter cooldown)
+						// Immediately chase & start next zone in chain (or trigger "Keine Rückmeldung..." freeze after Rage Chain!)
 						if (IsEnraged && _chainRemaining > 0)
 						{
 							_spawnTimer = RageChainStepGap;
+						}
+						else if (_pendingCommand == CursorCommand.RageChain && IsEnraged)
+						{
+							_notRespondingTimer = NotRespondingDuration;
+							_spawnTimer = RageChainCooldown;
 						}
 						else
 						{
@@ -329,17 +458,30 @@ public partial class MouseCursorEnemy : EnemyBase
 	{
 		if (_rageLabel != null)
 		{
-			_rageLabel.Visible = IsEnraged;
-			if (IsEnraged)
+			if (IsNotResponding)
 			{
+				_rageLabel.Visible = true;
+				_rageLabel.Text = "Not Responding...";
+				_rageLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.92f, 1.0f, 1.0f));
+			}
+			else if (IsEnraged)
+			{
+				_rageLabel.Visible = true;
 				_rageLabel.Text = _chainRemaining > 0 || _currentlyDrawingZone != null ? "CHAIN!" : "RAGE!";
+				_rageLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.36f, 0.48f, 1.0f));
+			}
+			else
+			{
+				_rageLabel.Visible = false;
 			}
 		}
 
 		if (Sprite != null && HitFlashTimer <= 0.0f)
 		{
 			Sprite.Offset = Vector2.Zero;
-			Sprite.Modulate = GetDefaultModulate();
+			Sprite.Modulate = IsNotResponding
+				? new Color(0.75f, 0.85f, 1.0f, 0.88f)
+				: GetDefaultModulate();
 		}
 	}
 
@@ -445,7 +587,7 @@ public partial class MouseCursorEnemy : EnemyBase
 
 	public override void _Draw()
 	{
-		if (Engine.IsEditorHint() || _zones.Count == 0)
+		if (Engine.IsEditorHint())
 		{
 			return;
 		}
@@ -454,6 +596,62 @@ public partial class MouseCursorEnemy : EnemyBase
 		{
 			DrawZone(zone);
 		}
+
+		if (_contextMenuTimer > 0.0f)
+		{
+			DrawContextMenu();
+		}
+
+		if (IsNotResponding)
+		{
+			DrawLoadingSpinner();
+		}
+	}
+
+	private void DrawContextMenu()
+	{
+		Vector2 origin = ToLocal(_contextMenuWorldPos);
+		float menuW = 68.0f;
+		float rowH = 11.0f;
+		float menuH = rowH * 3.0f + 4.0f;
+
+		// Classic retro OS popup window
+		DrawRect(new Rect2(origin.X + 2, origin.Y + 2, menuW, menuH), new Color(0.0f, 0.0f, 0.0f, 0.45f));
+		DrawRect(new Rect2(origin.X, origin.Y, menuW, menuH), new Color(0.92f, 0.93f, 0.96f, 0.96f));
+		DrawRect(new Rect2(origin.X, origin.Y, menuW, menuH), new Color(0.22f, 0.25f, 0.34f, 1.0f), false, 1.2f);
+
+		string[] labels = { "Delete", "Copy & Paste", "Rage Chain" };
+		int selectedIdx = (int)_pendingCommand;
+		bool clickFlash = _contextMenuTimer < 0.14f && ((int)(_time * 36.0f) % 2 == 0);
+
+		for (int i = 0; i < 3; i++)
+		{
+			Rect2 rowRect = new Rect2(origin.X + 2, origin.Y + 2 + i * rowH, menuW - 4, rowH);
+			bool isSelected = i == selectedIdx;
+			if (isSelected)
+			{
+				Color hl = clickFlash
+					? new Color(1.0f, 0.42f, 0.56f, 1.0f)
+					: (IsEnraged ? new Color(0.76f, 0.18f, 0.36f, 1.0f) : new Color(0.18f, 0.44f, 0.88f, 1.0f));
+				DrawRect(rowRect, hl);
+			}
+
+			if (_uiFont != null)
+			{
+				Color textCol = isSelected ? Colors.White : new Color(0.14f, 0.16f, 0.22f, 1.0f);
+				DrawString(_uiFont, new Vector2(rowRect.Position.X + 3, rowRect.Position.Y + 8.5f), labels[i], HorizontalAlignment.Left, -1, 5, textCol);
+			}
+		}
+	}
+
+	private void DrawLoadingSpinner()
+	{
+		// Pixel-art spinning blue loading ring around the frozen cursor!
+		Vector2 c = SpriteOffset;
+		PixelArtDraw.PixelCircle(this, c, 12.0f, new Color(0.15f, 0.55f, 0.95f, 0.18f), 2.0f);
+		float startA = _time * 7.5f;
+		PixelArtDraw.PixelArc(this, c, 11.0f, startA, startA + Mathf.Pi * 1.35f, new Color(0.35f, 0.85f, 1.0f, 0.95f), 2.0f);
+		PixelArtDraw.PixelArc(this, c, 11.0f, startA + Mathf.Pi * 1.45f, startA + Mathf.Pi * 1.80f, new Color(0.85f, 0.96f, 1.0f, 0.70f), 2.0f);
 	}
 
 	private void DrawZone(ActiveSelectionZone zone)
@@ -465,7 +663,6 @@ public partial class MouseCursorEnemy : EnemyBase
 
 		if (zone.Phase == ZonePhase.Drawing)
 		{
-			// Trace the edges progressively from 0% -> 100% right behind the cursor tip!
 			float progress = 1.0f - Mathf.Clamp(zone.PhaseTimer / Mathf.Max(0.01f, zone.PhaseDuration), 0.0f, 1.0f);
 			float drawnDist = progress * zone.TotalPerimeter;
 
@@ -491,31 +688,32 @@ public partial class MouseCursorEnemy : EnemyBase
 				? new Color(0.95f, 0.58f, 1.0f, 0.98f)
 				: new Color(0.55f, 0.86f, 1.0f, 0.98f);
 			Color faintFill = zone.IsRageZone
-				? new Color(0.75f, 0.28f, 1.0f, 0.12f * progress)
-				: new Color(0.22f, 0.56f, 1.0f, 0.12f * progress);
+				? new Color(0.75f, 0.28f, 1.0f, 0.14f * progress)
+				: new Color(0.22f, 0.56f, 1.0f, 0.14f * progress);
 
 			if (partialLocal.Count >= 3)
 			{
 				DrawColoredPolygon(partialLocal.ToArray(), faintFill);
 			}
 
+			// Stepped pixel-art marching edges + pixel tip spark!
+			for (int i = 1; i < partialLocal.Count; i++)
+			{
+				PixelArtDraw.PixelLine(this, partialLocal[i - 1], partialLocal[i], lineCol, 2.0f);
+			}
 			if (partialLocal.Count >= 2)
 			{
-				DrawPolyline(partialLocal.ToArray(), lineCol, 1.8f);
-				// Bright pen-tip spark at the cursor's active drawing point
-				DrawCircle(partialLocal[partialLocal.Count - 1], 2.2f, Colors.White);
+				PixelArtDraw.PixelCrossSpark(this, partialLocal[partialLocal.Count - 1], 1, lineCol, Colors.White, 2.0f);
 			}
 			return;
 		}
 
-		// Completed shape: build local closed contour for filled WarningLock & ExecuteDelete
 		Vector2[] fullLocal = new Vector2[zone.ContourWorld.Length];
 		for (int i = 0; i < zone.ContourWorld.Length; i++)
 		{
 			fullLocal[i] = ToLocal(zone.ContourWorld[i]);
 		}
 
-		// Polygon fill excludes the duplicate closing vertex
 		Vector2[] polyLocal = new Vector2[zone.ContourWorld.Length - 1];
 		System.Array.Copy(fullLocal, polyLocal, polyLocal.Length);
 
@@ -535,6 +733,20 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 
 		DrawColoredPolygon(polyLocal, fillColor);
-		DrawPolyline(fullLocal, borderColor, 1.6f);
+		for (int i = 1; i < fullLocal.Length; i++)
+		{
+			PixelArtDraw.PixelLine(this, fullLocal[i - 1], fullLocal[i], borderColor, 2.0f);
+		}
+
+		if (zone.IsPasteEcho)
+		{
+			Vector2 centerLocal = ToLocal(zone.CenterWorld);
+			Vector2 srcLocal = ToLocal(zone.PasteSourceWorld);
+			PixelArtDraw.PixelLine(this, srcLocal, centerLocal, new Color(0.45f, 0.94f, 1.0f, 0.78f), 2.0f, dashEvery: 2);
+			if (_uiFont != null)
+			{
+				DrawString(_uiFont, centerLocal + new Vector2(-14.0f, 2.0f), "Ctrl+V", HorizontalAlignment.Left, -1, 5, Colors.White);
+			}
+		}
 	}
 }

@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://bdu50owjfsqdj" path="res://src/StartScreen.cs" id="1_4vrcr"]
 [ext_resource type="Theme" uid="uid://ctx23olbe5d23" path="res://assets/theme/main_theme.tres" id="2_pswtb"]
 [ext_resource type="AudioStream" uid="uid://bvg6o5lnd8465" path="res://assets/audio/StartScreen.mp3" id="3_a0vbq"]
+[ext_resource type="PackedScene" path="res://scenes/environment/NightSkyBackground.tscn" id="4_sky"]
+[ext_resource type="FontFile" uid="uid://cnlj5g56ybhd7" path="res://assets/fonts/PeaberryDoublespace.ttf" id="5_font"]
 
 [node name="StartScreen" type="Control" unique_id=1683799007]
 layout_mode = 3
@@ -13,17 +15,52 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_4vrcr")
 
+[node name="NightSkyBackground" parent="." instance=ExtResource("4_sky")]
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.03, 0.03, 0.08, 0.42)
+
 [node name="Label" type="Label" parent="." unique_id=1212563314]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -153.0
-offset_top = 20.0
-offset_right = 153.0
+offset_left = -210.0
+offset_top = 18.0
+offset_right = 210.0
 offset_bottom = 52.0
 grow_horizontal = 2
-text = "Title"
+theme_override_colors/font_color = Color(0.86, 0.58, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.03, 0.1, 1)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 24
+text = "BUGGED OUT"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 50.0
+offset_right = 240.0
+offset_bottom = 68.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.62, 0.94, 1, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.04, 0.08, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 8
+text = "BUILD V1.0.0  —  ESCAPE PATCH V1.0.1"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1232122523]
@@ -33,30 +70,67 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -153.0
-offset_top = -80.0
-offset_right = 153.0
-offset_bottom = 199.0
+offset_left = -118.0
+offset_top = -72.0
+offset_right = 118.0
+offset_bottom = 126.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("2_pswtb")
+theme_override_constants/separation = 5
 metadata/_edit_use_anchors_ = true
 
 [node name="New Game" type="Button" parent="VBoxContainer" unique_id=434356296]
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
 text = "New Game"
 
 [node name="Continue" type="Button" parent="VBoxContainer" unique_id=1370570099]
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
 text = "Continue"
+
+[node name="HardMode" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.36, 1)
+theme_override_font_sizes/font_size = 11
+text = "Hard Mode (X1-X5)"
+
+[node name="LevelSelect" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Level Select"
 
 [node name="Settings" type="Button" parent="VBoxContainer" unique_id=1391122476]
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
 text = "Settings"
 
 [node name="Quit" type="Button" parent="VBoxContainer" unique_id=330664466]
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
 text = "Quit"
+
+[node name="ControlsHint" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -20.0
+offset_right = 260.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.84, 0.86, 0.94, 0.85)
+theme_override_colors/font_outline_color = Color(0.03, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 6
+text = "[A/D] Move   [W/Space] Jump   [Arrow Keys] Shoot   [E] Hack / Interact   [ESC] Pause"
+horizontal_alignment = 1
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1300878121]
 stream = ExtResource("3_a0vbq")
@@ -64,5 +138,8 @@ volume_db = -12.636
 autoplay = true
 
 [connection signal="pressed" from="VBoxContainer/New Game" to="." method="_on_new_game_pressed"]
+[connection signal="pressed" from="VBoxContainer/Continue" to="." method="_on_continue_pressed"]
+[connection signal="pressed" from="VBoxContainer/HardMode" to="." method="_on_hard_mode_pressed"]
+[connection signal="pressed" from="VBoxContainer/LevelSelect" to="." method="_on_level_select_pressed"]
 [connection signal="pressed" from="VBoxContainer/Settings" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="VBoxContainer/Quit" to="." method="_on_quit_pressed"]
