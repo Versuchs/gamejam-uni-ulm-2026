@@ -8,6 +8,7 @@ public sealed class Sfx
 	public static readonly Sfx PlayerHit = new("PlayerHit.wav", 5);
 	public static readonly Sfx Death = new("Death.wav", 5);
 	public static readonly Sfx Heal = new("Heal.wav", 3);
+	public static readonly Sfx PortalSuck = new("PortalSuck.wav", -4);
 	public static readonly Sfx SlimeJump = new("SlimeJump.wav", -2);
 	public static readonly Sfx BeamCharge = new("BeamCharge.wav", -14);
 	public static readonly Sfx BeamShot = new("BeamShot.wav", -5);

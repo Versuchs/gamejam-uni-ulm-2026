@@ -137,6 +137,8 @@ public partial class LevelExitPortal : Area2D
 
 		_triggered = true;
 		_pullingPlayer = true;
+		// Let the sound trail off while the level-complete overlay pauses the game.
+		Sfx.PortalSuck.Play(this).ProcessMode = ProcessModeEnum.Always;
 		_pullTimer = 0.0f;
 		_pulledPlayer = player;
 		_pullStartPos = player.GlobalPosition;
