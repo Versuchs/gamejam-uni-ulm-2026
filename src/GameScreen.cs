@@ -11,6 +11,7 @@ public partial class GameScreen : Control
 	public override void _Ready()
 	{
 		GetTree().Paused = false;
+		Input.MouseMode = Input.MouseModeEnum.Visible;
 		_levelsGrid = GetNode<GridContainer>("Levels");
 		_titleLabel = GetNodeOrNull<Label>("Title");
 		_normalTabBtn = GetNodeOrNull<Button>("ModeTabs/NormalTab");
@@ -61,8 +62,8 @@ public partial class GameScreen : Control
 		if (_titleLabel != null)
 		{
 			_titleLabel.Text = _showingHardMode
-				? "HARD MODE — CHALLENGE-LEVEL (X1–X5)"
-				: "LEVEL-AUSWAHL (NORMAL 1–5)";
+				? "HARD MODE — CHALLENGE SECTORS (X1–X5)"
+				: "LEVEL SELECT (NORMAL 1–5)";
 			_titleLabel.AddThemeColorOverride("font_color", _showingHardMode
 				? new Color(1.0f, 0.70f, 0.36f, 1.0f)
 				: new Color(0.86f, 0.62f, 1.0f, 1.0f));
@@ -93,7 +94,7 @@ public partial class GameScreen : Control
 			string prefix = _showingHardMode ? $"X{slot}" : $"Lvl {slot}";
 			string tag = Global.GetLevelEnemyTag(globalLevelId);
 			button.Text = isLocked
-				? $"{prefix} [Gesperrt]"
+				? $"{prefix} [Locked]"
 				: $"{prefix}: {tag}";
 
 			double? seconds = null;

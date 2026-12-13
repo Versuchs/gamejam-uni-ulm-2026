@@ -37,7 +37,7 @@ public partial class LevelExitPortal : Area2D
 			Position = new Vector2(-72.0f, -48.0f),
 			Size = new Vector2(144.0f, 16.0f),
 			HorizontalAlignment = HorizontalAlignment.Center,
-			Text = "GESPERRT (Tasks offen)"
+			Text = "LOCKED (Tasks remaining)"
 		};
 		if (font != null)
 		{
@@ -58,7 +58,7 @@ public partial class LevelExitPortal : Area2D
 		IsUnlocked = unlocked;
 		if (_statusLabel != null)
 		{
-			_statusLabel.Text = IsUnlocked ? "EXIT PORTAL OFFEN!" : "GESPERRT (Tasks offen)";
+			_statusLabel.Text = IsUnlocked ? "EXIT PORTAL OPEN!" : "LOCKED (Tasks remaining)";
 			_statusLabel.AddThemeColorOverride("font_color", IsUnlocked
 				? new Color(0.48f, 1.0f, 0.85f, 1.0f)
 				: new Color(1.0f, 0.45f, 0.45f, 1.0f));
@@ -115,31 +115,21 @@ public partial class LevelExitPortal : Area2D
 
 		if (!IsUnlocked)
 		{
-			// Locked red laser bars
 			float blink = 0.55f + 0.45f * Mathf.Sin(_time * 6.0f);
 			DrawRect(new Rect2(-10.0f, -34.0f, 20.0f, 34.0f), new Color(0.35f, 0.08f, 0.14f, 0.45f));
 			for (int i = -6; i <= 6; i += 4)
 			{
-				DrawLine(new Vector2(i, -34.0f), new Vector2(i, 0.0f), new Color(1.0f, 0.25f, 0.32f, 0.70f * blink), 1.2f);
+				DrawRect(new Rect2(i - 1.0f, -34.0f, 2.0f, 34.0f), new Color(1.0f, 0.25f, 0.32f, 0.78f * blink), true);
 			}
 			return;
 		}
 
-		// Unlocked swirling neon portal vortex
-		float pulse = 0.88f + 0.14f * Mathf.Sin(_time * 8.0f);
-		DrawCircle(c, 22.0f * pulse, new Color(0.62f, 0.28f, 1.0f, 0.22f));
-		DrawRect(new Rect2(-10.0f, -34.0f, 20.0f, 34.0f), new Color(0.38f, 0.14f, 0.72f, 0.78f));
-
-		for (int ring = 0; ring < 3; ring++)
-		{
-			float r = 4.0f + ring * 4.5f;
-			float startA = _time * (ring % 2 == 0 ? 4.2f : -3.4f) + ring * 1.2f;
-			Color col = ring % 2 == 0
-				? new Color(0.45f, 0.96f, 1.0f, 0.90f)
-				: new Color(0.92f, 0.48f, 1.0f, 0.90f);
-			DrawArc(c, r, startA, startA + Mathf.Pi * 1.35f, 18, col, 1.8f);
-		}
-
-		DrawCircle(c, 3.5f * pulse, Colors.White);
+		// Unlocked clean pixel-art purple doorway (no moving rings!)
+		DrawRect(new Rect2(-12.0f, -36.0f, 24.0f, 36.0f), new Color(0.58f, 0.22f, 0.96f, 0.25f), true);
+		PixelArtDraw.PixelBox(this, new Rect2(-10.0f, -34.0f, 20.0f, 34.0f),
+			new Color(0.52f, 0.18f, 0.88f, 0.90f),
+			new Color(0.84f, 0.54f, 1.0f, 1.0f), 2.0f);
+		DrawRect(new Rect2(-6.0f, -30.0f, 12.0f, 26.0f), new Color(0.72f, 0.36f, 1.0f, 0.92f), true);
+		DrawRect(new Rect2(-2.0f, -26.0f, 4.0f, 18.0f), new Color(0.90f, 0.72f, 1.0f, 0.70f), true);
 	}
 }

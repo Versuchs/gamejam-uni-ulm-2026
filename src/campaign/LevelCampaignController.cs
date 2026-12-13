@@ -43,7 +43,7 @@ public partial class LevelCampaignController : Node2D
 	private readonly HashSet<Node> _activatedCheckpoints = new();
 
 	private ChatGbdBoss _chatBoss;
-	private InteractiveTaskNode _activeRegenNode;
+	private AudioStreamPlayer _musicPlayer;
 
 	private double _elapsedSeconds;
 	private float _levelFallDeathY = 360.0f;
@@ -61,8 +61,55 @@ public partial class LevelCampaignController : Node2D
 		_hud.NextLevelRequested += OnNextLevelRequested;
 		_hud.RestartLevelRequested += OnRestartLevelRequested;
 
+		SetupLevelMusic();
+
 		// Build level content after scene tree is settled so physics raycasts see TileMapLayers!
 		CallDeferred(nameof(SetupLevelDeferred));
+	}
+
+	private void SetupLevelMusic()
+	{
+		_musicPlayer = new AudioStreamPlayer
+		{
+			Name = "LevelMusicPlayer",
+			ProcessMode = ProcessModeEnum.Always,
+			VolumeDb = -10.0f
+		};
+		AddChild(_musicPlayer);
+		_musicPlayer.Finished += () =>
+		{
+			if (GodotObject.IsInstanceValid(_musicPlayer) && _musicPlayer.Stream != null)
+			{
+				_musicPlayer.Play();
+			}
+		};
+
+		PlayMusicTrack("res://assets/audio/GamePlay.mp3");
+	}
+
+	private void PlayMusicTrack(string resPath)
+	{
+		if (_musicPlayer == null)
+		{
+			return;
+		}
+		AudioStream stream = GD.Load<AudioStream>(resPath);
+		if (stream == null)
+		{
+			return;
+		}
+		if (stream is AudioStreamMP3 mp3)
+		{
+			mp3.Loop = true;
+		}
+		else if (stream is AudioStreamWav wav)
+		{
+			wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+			wav.LoopBegin = 0;
+			wav.LoopEnd = wav.Data.Length / 4;
+		}
+		_musicPlayer.Stream = stream;
+		_musicPlayer.Play();
 	}
 
 	private void LoadScenes()
@@ -181,24 +228,24 @@ public partial class LevelCampaignController : Node2D
 
 	private void OnPlayerDied()
 	{
-		_hud?.ShowToast("Patch V1.0.1 löscht dich... Respawn am Checkpoint!", new Color(1.0f, 0.45f, 0.55f, 1.0f), 2.2f);
+		_hud?.ShowToast("Patch V1.0.1 deleted you... Respawning at Checkpoint!", new Color(1.0f, 0.45f, 0.55f, 1.0f), 2.2f);
 	}
 
 	private void OnPlayerRespawned(Vector2 pos)
 	{
-		_hud?.ShowToast("Glitch wiederhergestellt!", new Color(0.75f, 0.52f, 1.0f, 1.0f), 1.8f);
+		_hud?.ShowToast("Glitch restored!", new Color(0.75f, 0.52f, 1.0f, 1.0f), 1.8f);
 	}
 
 	// =========================================================================
-	// LEVEL 1: Slimes & Ritter — "Sektor 01: Der Cache-Wald"
+	// LEVEL 1: Slimes & Knights — "Sector 01: Cache Woods"
 	// =========================================================================
 	private void BuildLevel1()
 	{
 		ConfigurePlayerBounds(fallDeathY: 260.0f);
-		_epilogueLine = "Sektor 01 korrumpiert! Das System alarmiert jetzt die Debug-Lupen in Sektor 02.";
+		_epilogueLine = "Sector 01 corrupted! The system is alerting the Debug Magnifiers in Sector 02.";
 
-		AddObjective("terminals", "Cache-Terminals hacken [E]", 3);
-		AddObjective("knights", "Antivirus-Ritter besiegen", 2);
+		AddObjective("terminals", "Hack Cache Terminals [E]", 3);
+		AddObjective("knights", "Defeat Antivirus Knights", 2);
 
 		// Healing Checkpoint Lamps across the 3900 px forest
 		SpawnCheckpointLamp(1024, -16);
@@ -216,34 +263,34 @@ public partial class LevelCampaignController : Node2D
 		SpawnGroundEnemy(_knightScene, 2320, -32, "knights");
 		SpawnGroundEnemy(_knightScene, 3480, -16, "knights");
 
-		// 3 Interactive Hacking Terminals
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 1208, -64, true, "[E] Cache hacken", "CACHE GEHACKT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 2360, -32, true, "[E] Cache hacken", "CACHE GEHACKT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 3408, -16, true, "[E] Cache hacken", "CACHE GEHACKT!");
+		// 3 Interactive Hacking Terminals (opens directional arrow minigame!)
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 1208, -64, true, "[E] Hack Cache", "CACHE HACKED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 2360, -32, true, "[E] Hack Cache", "CACHE HACKED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 3408, -16, true, "[E] Hack Cache", "CACHE HACKED!");
 
 		// Story Trigger near first Knight
-		SpawnStoryTrigger(860, -40, "GLITCH", "Vorsicht: Antivirus-Ritter! Ihr Schild blockt Schüsse von vorn — spring drüber oder greif von hinten an!");
+		SpawnStoryTrigger(860, -40, "GLITCH", "Watch out: Antivirus Knights! Their shields block frontal shots — hit them 3 times to Guard Break, or jump behind them!");
 
 		// Exit Portal at right end plateau
 		SpawnExitPortal(3888, -16);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("SYSTEM V1.0.1", "Update gestartet: Unbekannter Bug 'Glitch' im Cache-Wald entdeckt. Löschung eingeleitet."),
-			new CampaignHud.DialogueLine("GLITCH", "Schon wieder ein Patch?! Nicht mit mir! Steuerung: [A/D] Laufen, [W] Springen, [Pfeiltasten] Schießen."),
-			new CampaignHud.DialogueLine("GLITCH", "Ich hacke 3 Cache-Terminals mit [E], schalte 2 Ritter aus und entkomme durch das Portal ganz rechts! Lampen heilen & speichern.")
+			new CampaignHud.DialogueLine("SYSTEM V1.0.1", "Update started: Rogue bug 'Glitch' detected in Cache Woods. Initiating deletion."),
+			new CampaignHud.DialogueLine("GLITCH", "Another patch?! Not on my watch! Controls: [A/D] Move, [W/Space] Jump, [Arrow Keys] Shoot."),
+			new CampaignHud.DialogueLine("GLITCH", "I'll hack 3 Cache Terminals with [E], take down 2 Knights, and escape through the Exit Portal on the right! Lamps heal & save.")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 2: Ritter & Lupen — "Sektor 02: Klippen der Diagnose"
+	// LEVEL 2: Knights & Magnifiers — "Sector 02: Diagnostic Cliffs"
 	// =========================================================================
 	private void BuildLevel2()
 	{
 		ConfigurePlayerBounds(fallDeathY: 310.0f);
-		_epilogueLine = "Die Debug-Lupen sind blind! Doch vor den Programmierern blockiert die FIREWALL-FESTUNG den Weg.";
+		_epilogueLine = "The Debug Magnifiers are blind! Ahead lies the FIREWALL FORTRESS blocking the way to the Programmers.";
 
-		AddObjective("crystals", "Diagnose-Kristalle zerschießen", 3);
-		AddObjective("magnifiers", "Debug-Lupen ausschalten", 2);
+		AddObjective("crystals", "Destroy Diagnostic Crystals", 3);
+		AddObjective("magnifiers", "Eliminate Debug Magnifiers", 2);
 
 		// Checkpoints
 		SpawnCheckpointLamp(72, 0);
@@ -257,38 +304,38 @@ public partial class LevelCampaignController : Node2D
 		SpawnGroundEnemy(_knightScene, 2240, 0, null);
 
 		// Magnifiers (4) evenly distributed across Level 2's cliffs & arenas at hittable hover heights
-		SpawnAirEnemy(_magnifierScene, 904, -92, "magnifiers");   // Cliff #1 (44 px above Y=-48)
-		SpawnAirEnemy(_magnifierScene, 1460, -48, "magnifiers");  // Mid-Left Meadow (48 px above Y=0)
-		SpawnAirEnemy(_magnifierScene, 2160, -48, "magnifiers");  // Big Center Arena (48 px above Y=0)
-		SpawnAirEnemy(_magnifierScene, 3640, -48, "magnifiers");  // Final Arena (48 px above Y=0)
+		SpawnAirEnemy(_magnifierScene, 904, -92, "magnifiers");
+		SpawnAirEnemy(_magnifierScene, 1460, -48, "magnifiers");
+		SpawnAirEnemy(_magnifierScene, 2160, -48, "magnifiers");
+		SpawnAirEnemy(_magnifierScene, 3640, -48, "magnifiers");
 
 		// 3 Shootable Diagnostic Crystals
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "crystals", 904, -48, true, "Zerschießen!", "KRISTALL ZERSTÖRT!", hp: 3);
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "crystals", 2160, 0, true, "Zerschießen!", "KRISTALL ZERSTÖRT!", hp: 3);
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "crystals", 3560, 0, true, "Zerschießen!", "KRISTALL ZERSTÖRT!", hp: 3);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "crystals", 904, -48, true, "Shoot Crystal!", "SHATTERED!", hp: 3);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "crystals", 2160, 0, true, "Shoot Crystal!", "SHATTERED!", hp: 3);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "crystals", 3560, 0, true, "Shoot Crystal!", "SHATTERED!", hp: 3);
 
 		// Story Triggers
-		SpawnStoryTrigger(740, -40, "GLITCH", "Eine Debug-Lupe! Wenn sie rot blinkt, spring über den Laserstrahl oder weich dem Fächer aus!");
-		SpawnStoryTrigger(3280, -30, "SYSTEM V1.0.1", "Achtung: Letzte Diagnose-Station vor der Firewall. Alle Einheiten auf Maximum!");
+		SpawnStoryTrigger(740, -40, "GLITCH", "A Debug Magnifier! Jump over its laser beam or shoot it while it charges for 2x CRACKED LENS crit damage!");
+		SpawnStoryTrigger(3280, -30, "SYSTEM V1.0.1", "Alert: Final diagnostic station before the Firewall. All units to maximum output!");
 
 		SpawnExitPortal(3940, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("SYSTEM V1.0.1", "Sektor 02 aktiviert: Debug-Lupen und Ritter-Wachen scannen die Klippen nach dem Bug."),
-			new CampaignHud.DialogueLine("GLITCH", "Zerschieße alle 3 Diagnose-Kristalle mit den Pfeiltasten und schalte mindestens 2 Lupen aus — dann öffnet sich das Portal!")
+			new CampaignHud.DialogueLine("SYSTEM V1.0.1", "Sector 02 active: Debug Magnifiers and Knight Guards are scanning the cliffs for the bug."),
+			new CampaignHud.DialogueLine("GLITCH", "Shoot all 3 Diagnostic Crystals with the arrow keys and take out at least 2 Magnifiers to open the Exit Portal!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 3: Firewall + Verbuggte Ritter & Slimes — "Sektor 03: Die Firewall-Festung"
+	// LEVEL 3: Firewall + Glitched Knights & Slimes — "Sector 03: Firewall Fortress"
 	// =========================================================================
 	private void BuildLevel3()
 	{
 		ConfigurePlayerBounds(fallDeathY: 310.0f);
-		_epilogueLine = "Die Haupt-Firewall ist durchgebrannt! Der Weg hoch in die Code-Wolken der Programmierer & Mauscursor ist frei!";
+		_epilogueLine = "The Main Firewall burned out! The path up to the Code Clouds of the Programmers & Mouse Cursors is open!";
 
-		AddObjective("cores", "Firewall-Kühlkerne sprengen", 3);
-		AddObjective("firewall_boss", "Haupt-Firewall zerstören", 1);
+		AddObjective("cores", "Destroy Cooling Cores", 3);
+		AddObjective("firewall_boss", "Destroy Main Firewall", 1);
 
 		// Checkpoints (including one right outside the final boss arena!)
 		SpawnCheckpointLamp(120, 0);
@@ -296,14 +343,14 @@ public partial class LevelCampaignController : Node2D
 		SpawnCheckpointLamp(2464, 32);
 		SpawnCheckpointLamp(3180, 32);
 
-		// Verbuggte Slimes & Verbuggte Ritter guarding the Firewall approaches!
+		// Glitched Slimes & Glitched Knights guarding the Firewall approaches!
 		SpawnGroundEnemy(_slimeScene, 520, 0, null, e => e.IsGlitched = true);
 		SpawnGroundEnemy(_knightScene, 980, 0, null, e => e.IsGlitched = true);
 		SpawnGroundEnemy(_slimeScene, 1220, 0, null, e => e.IsGlitched = true);
 		SpawnGroundEnemy(_knightScene, 2240, 32, null, e => e.IsGlitched = true);
 		SpawnGroundEnemy(_slimeScene, 2600, 32, null, e => e.IsGlitched = true);
 
-		// Mid-level 2-Segment Firewall Outpost (configured before AddChild so HP/Segments initialize cleanly!)
+		// Mid-level 2-Segment Firewall Outpost
 		SpawnGroundEnemy(_firewallScene, 1820, 0, null, enemy =>
 		{
 			if (enemy is FirewallEnemy miniFw)
@@ -314,7 +361,7 @@ public partial class LevelCampaignController : Node2D
 			}
 		});
 
-		// Final 4-Segment FIREWALL BOSS in the wide end arena (X = 3120..3792, Y = 32)
+		// Final 4-Segment FIREWALL BOSS in the wide end arena
 		SpawnGroundEnemy(_firewallScene, 3600, 32, "firewall_boss", enemy =>
 		{
 			if (enemy is FirewallEnemy bossFw)
@@ -326,85 +373,86 @@ public partial class LevelCampaignController : Node2D
 		});
 
 		// 3 Shootable Cooling Cores along the bridge gauntlet
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cores", 736, -48, true, "Kühlkern!", "ÜBERHITZT!", hp: 3);
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cores", 1460, 0, true, "Kühlkern!", "ÜBERHITZT!", hp: 3);
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cores", 2800, 32, true, "Kühlkern!", "ÜBERHITZT!", hp: 3);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cores", 736, -48, true, "Cooling Core!", "OVERHEATED!", hp: 3);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cores", 1460, 0, true, "Cooling Core!", "OVERHEATED!", hp: 3);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cores", 2800, 32, true, "Cooling Core!", "OVERHEATED!", hp: 3);
 
 		// Story Triggers
-		SpawnStoryTrigger(1620, -20, "FIREWALL", "VORPOSTEN AKTIV! Spring über die Flammenwellen und zerstöre meine Mini-Türme!");
-		SpawnStoryTrigger(3130, 0, "FIREWALL", "HAUPT-FIREWALL ONLINE! 4 Segmente — Feuerregen & Flammenwände aktiviert!");
+		SpawnStoryTrigger(1620, -20, "FIREWALL", "OUTPOST ACTIVE! Jump over the flame waves and destroy my mini-turrets!");
+		SpawnStoryTrigger(3130, 0, "FIREWALL", "MAIN FIREWALL ONLINE! 4 Segments — Fire Rain & Flame Walls engaged!");
 
 		SpawnExitPortal(3740, 32);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("FIREWALL", "ZUGRIFF VERWEIGERT! Sektor 03 ist streng gesichert — selbst die verbuggten Ritter & Slimes stehen unter meinem Befehl!"),
-			new CampaignHud.DialogueLine("GLITCH", "Whoa, heiß hier — und die verbuggten Wachen sind schneller als normal! Erst 3 Kühlkerne sprengen, dann die Haupt-Firewall zerlegen!")
+			new CampaignHud.DialogueLine("FIREWALL", "ACCESS DENIED! Sector 03 is under lockdown — even the Glitched Knights & Slimes obey my command!"),
+			new CampaignHud.DialogueLine("GLITCH", "Whoa, it's hot in here — and those Glitched guards are way faster! First blow up 3 Cooling Cores, then dismantle the Main Firewall!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 4: Programmierer & Mauscursor — "Sektor 04: Die Code-Wolken"
+	// LEVEL 4: Programmers & Mouse Cursors — "Sector 04: Code Clouds"
+	// (2-tier vertical climb: Lower Deck right -> Staircase up -> Sky Deck left!)
 	// =========================================================================
 	private void BuildLevel4()
 	{
-		// Level 4 floating islands extend down to Y = 976 -> generous FallDeathY!
-		ConfigurePlayerBounds(fallDeathY: 1120.0f);
-		_epilogueLine = "Alle Patch-Compiler sabotiert! Der verzweifelte Entwickler hat im System-Kern seine letzte Waffe geöffnet: ChatGBD!";
+		ConfigurePlayerBounds(fallDeathY: 260.0f);
+		_epilogueLine = "All Patch Compilers sabotaged! In desperation, the Developer just opened their ultimate weapon in the Core: ChatGBD!";
 
-		AddObjective("shards", "Bug-Fragmente sammeln", 3);
-		AddObjective("compilers", "Patch-Compiler hacken [E]", 2);
-		AddObjective("devs", "Programmierer besiegen", 3);
-		AddObjective("cursors", "Mauscursor ausschalten", 1);
+		AddObjective("shards", "Collect Bug Shards", 3);
+		AddObjective("compilers", "Hack Patch Compilers [E]", 2);
+		AddObjective("devs", "Defeat Programmers", 3);
+		AddObjective("cursors", "Eliminate Mouse Cursors", 1);
 
-		// Checkpoints along the main floating island chain
-		SpawnCheckpointLamp(64, 0);
-		SpawnCheckpointLamp(1048, -16);
-		SpawnCheckpointLamp(2016, -32);
-		SpawnCheckpointLamp(2960, 0);
-		SpawnCheckpointLamp(3768, 80);
+		// Checkpoints along the lower deck, base of staircase, and upper sky-deck
+		SpawnCheckpointLamp(80, 0);
+		SpawnCheckpointLamp(800, -64);
+		SpawnCheckpointLamp(1888, 16);
+		SpawnCheckpointLamp(2144, -528);
+		SpawnCheckpointLamp(1560, -576);
 
-		// 6 Programmers guarding the floating code-islands
-		SpawnGroundEnemy(_programmerScene, 512, 32, "devs");
-		SpawnGroundEnemy(_programmerScene, 1440, -32, "devs");
-		SpawnGroundEnemy(_programmerScene, 2216, 16, "devs");
-		SpawnGroundEnemy(_programmerScene, 2960, 0, "devs");
-		SpawnGroundEnemy(_programmerScene, 3568, 32, "devs");
-		SpawnGroundEnemy(_programmerScene, 4224, 64, "devs");
+		// 6 Programmers guarding lower islands & upper sky-deck plateaus
+		SpawnGroundEnemy(_programmerScene, 360, -48, "devs");
+		SpawnGroundEnemy(_programmerScene, 940, -64, "devs");
+		SpawnGroundEnemy(_programmerScene, 1260, -32, "devs");
+		SpawnGroundEnemy(_programmerScene, 2048, 16, "devs");
+		SpawnGroundEnemy(_programmerScene, 2280, -528, "devs");
+		SpawnGroundEnemy(_programmerScene, 816, -592, "devs");
 
-		// 2 Mouse Cursors hunting Glitch across the cloud decks
-		SpawnAirEnemy(_mouseCursorScene, 1240, -78, "cursors");
-		SpawnAirEnemy(_mouseCursorScene, 3220, -36, "cursors");
+		// 2 Mouse Cursors patrolling the Lower & Upper Cloud Arenas
+		SpawnAirEnemy(_mouseCursorScene, 920, -124, "cursors");
+		SpawnAirEnemy(_mouseCursorScene, 1450, -640, "cursors");
 
-		// 3 Floating Bug-Shard Orbs to collect
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 800, -68, false, "Bug-Fragment", "GESAMMELT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 1768, -52, false, "Bug-Fragment", "GESAMMELT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 3320, 12, false, "Bug-Fragment", "GESAMMELT!");
+		// 3 Floating Bug-Shard Orbs (Lower Deck, Staircase Midpoint, Upper Crown)
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 624, -108, false, "Bug Shard", "COLLECTED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 2072, -334, false, "Bug Shard", "COLLECTED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 1152, -692, false, "Bug Shard", "COLLECTED!");
 
-		// 2 Interactive Patch-Compilers to hack with [E]
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "compilers", 1480, -32, true, "[E] Compiler hacken", "SABOTIERT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "compilers", 3590, 32, true, "[E] Compiler hacken", "SABOTIERT!");
+		// 2 Interactive Patch-Compilers to hack with [E] (Lower Arena B & Upper Center Arena)
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "compilers", 1160, -32, true, "[E] Hack Compiler", "SABOTAGED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "compilers", 1440, -576, true, "[E] Hack Compiler", "SABOTAGED!");
 
-		// Story Trigger mid-level
-		SpawnStoryTrigger(2000, -40, "PROGRAMMIERER", "Er sabotiert unseren Code! Schickt die Mauscursor — und Achtung vor 'INVERT' & 'LEVITATE'!");
+		// Story Trigger at the foot of the cloud staircase
+		SpawnStoryTrigger(2100, -10, "PROGRAMMER", "It's climbing to the upper cloud servers! Deploy the Mouse Cursors — watch out for 'invert()' & 'float()'!");
 
-		SpawnExitPortal(4512, 64);
+		// Exit Portal on the final upper-west summit plateau (X = 512..704, Y = -592)
+		SpawnExitPortal(568, -592);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("PROGRAMMIERER", "Hey!! Wer hat diesen Bug in den Production-Branch gemerged?! Mauscursor raus, sofort markieren und löschen!"),
-			new CampaignHud.DialogueLine("GLITCH", "Programmierer UND Mauscursor! Pass auf die roten Code-Schüsse und die Markierungs-Flächen der Cursor auf!"),
-			new CampaignHud.DialogueLine("GLITCH", "Sammle 3 Bug-Fragmente, hacke 2 Patch-Compiler [E], besiege 3 Programmierer und schalte mindestens 1 Mauscursor aus!")
+			new CampaignHud.DialogueLine("PROGRAMMER", "Hey!! Who merged this bug into the production branch?! Cursors out, select and delete it!"),
+			new CampaignHud.DialogueLine("GLITCH", "Programmers AND Mouse Cursors! Climb all the way to the upper Code Clouds and watch out for code debuffs!"),
+			new CampaignHud.DialogueLine("GLITCH", "Collect 3 Bug Shards, hack 2 Patch Compilers [E], defeat 3 Programmers, and take out at least 1 Mouse Cursor!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 5: FINAL BOSS — "Sektor 05: ChatGBD System-Kern"
+	// LEVEL 5: FINAL BOSS — "Sector 05: ChatGBD System Core"
 	// =========================================================================
 	private void BuildLevel5()
 	{
 		ConfigurePlayerBounds(fallDeathY: 290.0f);
-		_epilogueLine = "ChatGBD hat sein Token-Limit erreicht! Glitch lebt weiter — als offizielles Feature!";
+		_epilogueLine = "ChatGBD hit its Free Token Limit! Glitch lives on — as an official Feature!";
 
-		AddObjective("chatgbd_boss", "ChatGBD besiegen", 1);
+		AddObjective("chatgbd_boss", "Defeat ChatGBD", 1);
 
 		// Two flank healing checkpoints so the player can recover between boss phases
 		SpawnCheckpointLamp(352, -16);
@@ -423,67 +471,18 @@ public partial class LevelCampaignController : Node2D
 			_chatBoss.GlobalPosition = new Vector2(704.0f, -108.0f);
 
 			_chatBoss.PromptMessageEmitted += (speaker, text) => _hud?.ShowRadioMessage(speaker, text);
-			_chatBoss.RegenerateTriggered += OnChatGbdRegenerateTriggered;
-			_chatBoss.RegenerateFinished += OnChatGbdRegenerateFinished;
 			_chatBoss.Defeated += OnFinalBossDefeated;
 		}
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("Entwickler", "Nichts hat funktioniert... Meine letzte Hoffnung: ChatGBD! Bitte lösch diesen Bug für mich!!"),
-			new CampaignHud.DialogueLine("ChatGBD", "Hallo! Als KI-Bug-Destroyer helfe ich dir gerne dabei, 'Glitch' mit völlig übertriebenen Prompts zu löschen!"),
-			new CampaignHud.DialogueLine("GLITCH", "Der Entwickler promptet live! Immer wenn ChatGBD tippt (...) habe ich ein riesiges Zeitfenster zum Feuern — aber weich seinen gebündelten Prompt-Ringen aus!")
+			new CampaignHud.DialogueLine("Developer", "Nothing worked... My last hope: ChatGBD! Please delete this bug for me!!"),
+			new CampaignHud.DialogueLine("ChatGBD", "Hello! As an AI Bug Destroyer, I would be delighted to delete 'Glitch' with massively overengineered prompts!"),
+			new CampaignHud.DialogueLine("GLITCH", "Tips: Pop its Thought Bubbles when it shields & heals! When it types an Ultra Prompt, shoot the Prompt Box—or gamble and rush ChatGBD down!")
 		);
-	}
-
-	private void OnChatGbdRegenerateTriggered(Vector2 nodeWorldPos)
-	{
-		ClearRegenNode();
-
-		_activeRegenNode = SpawnInteractiveTask(
-			InteractiveTaskNode.TaskMode.ShootTarget,
-			"",
-			nodeWorldPos.X,
-			-16.0f,
-			true,
-			"[Regenerate]!",
-			"ABGEBROCHEN!",
-			hp: 4
-		);
-		if (_activeRegenNode != null)
-		{
-			_activeRegenNode.TaskCompleted += (_, __) =>
-			{
-				if (_chatBoss != null && GodotObject.IsInstanceValid(_chatBoss))
-				{
-					_chatBoss.InterruptRegeneration();
-				}
-			};
-		}
-
-		_hud?.ShowToast("ChatGBD HEILT! Zerschieße den [Regenerate]-Node!", new Color(0.35f, 1.0f, 0.68f, 1.0f), 4.2f);
-	}
-
-	private void OnChatGbdRegenerateFinished(bool interrupted)
-	{
-		if (!interrupted)
-		{
-			ClearRegenNode();
-		}
-	}
-
-	private void ClearRegenNode()
-	{
-		if (_activeRegenNode != null && GodotObject.IsInstanceValid(_activeRegenNode))
-		{
-			_activeTasks.Remove(_activeRegenNode);
-			_activeRegenNode.QueueFree();
-		}
-		_activeRegenNode = null;
 	}
 
 	private void OnFinalBossDefeated()
 	{
-		ClearRegenNode();
 		IncrementObjective("chatgbd_boss");
 		CompleteCurrentLevel();
 	}
@@ -528,7 +527,7 @@ public partial class LevelCampaignController : Node2D
 
 		if (entry.Done)
 		{
-			_hud?.ShowToast($"TASK ERLEDIGT: {entry.Label}!", new Color(0.48f, 1.0f, 0.72f, 1.0f), 2.8f);
+			_hud?.ShowToast($"TASK COMPLETE: {entry.Label}!", new Color(0.48f, 1.0f, 0.72f, 1.0f), 2.8f);
 		}
 		else
 		{
@@ -563,8 +562,8 @@ public partial class LevelCampaignController : Node2D
 			if (!_portalUnlockedToastShown)
 			{
 				_portalUnlockedToastShown = true;
-				_hud?.ShowToast("ALLE TASKS ERLEDIGT! EXIT-PORTAL OFFEN!", new Color(0.48f, 1.0f, 0.92f, 1.0f), 4.0f);
-				_hud?.ShowRadioMessage("GLITCH", "Geschafft! Das Ausgangs-Portal ist offen — nichts wie durch!");
+				_hud?.ShowToast("ALL TASKS COMPLETE! EXIT PORTAL OPEN!", new Color(0.48f, 1.0f, 0.92f, 1.0f), 4.0f);
+				_hud?.ShowRadioMessage("GLITCH", "Done! The Exit Portal is wide open — let's get out of here!");
 			}
 		}
 	}
@@ -668,7 +667,7 @@ public partial class LevelCampaignController : Node2D
 			if (_activatedCheckpoints.Add(lightNode))
 			{
 				_playerHealth.SetSpawnPoint(area.GlobalPosition + new Vector2(0.0f, -18.0f));
-				_hud?.ShowToast("CHECKPOINT AKTIVIERT (Licht heilt dich!)", new Color(1.0f, 0.90f, 0.45f, 1.0f), 2.4f);
+				_hud?.ShowToast("CHECKPOINT ACTIVATED (Light heals you!)", new Color(1.0f, 0.90f, 0.45f, 1.0f), 2.4f);
 			}
 		};
 	}
@@ -791,8 +790,8 @@ public partial class LevelCampaignController : Node2D
 		{
 			StartBlockingStory(
 				new CampaignHud.DialogueLine("ChatGBD", "I'm sorry, I cannot continue this conversation... [FREE TOKEN LIMIT REACHED]"),
-				new CampaignHud.DialogueLine("Entwickler", "NEIN!! Mein Pro-Abo ist abgelaufen!! Der Bug bleibt im Release!!"),
-				new CampaignHud.DialogueLine("GLITCH", "Haha! 'It's not a bug, it's a feature!' Das System gehört jetzt uns!")
+				new CampaignHud.DialogueLine("Developer", "NOOO!! My Pro subscription expired!! The bug is shipping in the release!!"),
+				new CampaignHud.DialogueLine("GLITCH", "Haha! 'It's not a bug, it's a feature!' The system belongs to us now!")
 			);
 		}
 		else
@@ -850,7 +849,7 @@ public partial class LevelCampaignController : Node2D
 		if (_exitPortal != null)
 		{
 			string portalMark = _exitPortal.IsUnlocked ? ">>>" : "[ ]";
-			sb.Append($"{portalMark} Zum Exit-Portal");
+			sb.Append($"{portalMark} Reach the Exit Portal");
 		}
 
 		string compass = BuildCompassHint();
@@ -865,7 +864,7 @@ public partial class LevelCampaignController : Node2D
 		}
 
 		Vector2? targetPos = null;
-		string targetLabel = "Ziel";
+		string targetLabel = "Target";
 
 		// 1. Point to nearest incomplete InteractiveTaskNode first
 		float bestDist = float.MaxValue;

@@ -5,6 +5,7 @@ public partial class StartScreen : Control
 	public override void _Ready()
 	{
 		GetTree().Paused = false;
+		Input.MouseMode = Input.MouseModeEnum.Visible;
 
 		Button continueBtn = GetNodeOrNull<Button>("VBoxContainer/Continue");
 		if (continueBtn != null)

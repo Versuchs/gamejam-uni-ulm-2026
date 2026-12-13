@@ -461,7 +461,7 @@ public partial class MouseCursorEnemy : EnemyBase
 			if (IsNotResponding)
 			{
 				_rageLabel.Visible = true;
-				_rageLabel.Text = "Keine Rückmeldung...";
+				_rageLabel.Text = "Not Responding...";
 				_rageLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.92f, 1.0f, 1.0f));
 			}
 			else if (IsEnraged)
@@ -646,12 +646,12 @@ public partial class MouseCursorEnemy : EnemyBase
 
 	private void DrawLoadingSpinner()
 	{
-		// Classic OS spinning blue loading ring around the frozen cursor!
+		// Pixel-art spinning blue loading ring around the frozen cursor!
 		Vector2 c = SpriteOffset;
-		DrawCircle(c, 13.0f, new Color(0.15f, 0.55f, 0.95f, 0.16f));
+		PixelArtDraw.PixelCircle(this, c, 12.0f, new Color(0.15f, 0.55f, 0.95f, 0.18f), 2.0f);
 		float startA = _time * 7.5f;
-		DrawArc(c, 11.0f, startA, startA + Mathf.Pi * 1.35f, 18, new Color(0.35f, 0.85f, 1.0f, 0.95f), 2.2f);
-		DrawArc(c, 11.0f, startA + Mathf.Pi * 1.45f, startA + Mathf.Pi * 1.80f, 8, new Color(0.85f, 0.96f, 1.0f, 0.65f), 1.6f);
+		PixelArtDraw.PixelArc(this, c, 11.0f, startA, startA + Mathf.Pi * 1.35f, new Color(0.35f, 0.85f, 1.0f, 0.95f), 2.0f);
+		PixelArtDraw.PixelArc(this, c, 11.0f, startA + Mathf.Pi * 1.45f, startA + Mathf.Pi * 1.80f, new Color(0.85f, 0.96f, 1.0f, 0.70f), 2.0f);
 	}
 
 	private void DrawZone(ActiveSelectionZone zone)
@@ -663,7 +663,6 @@ public partial class MouseCursorEnemy : EnemyBase
 
 		if (zone.Phase == ZonePhase.Drawing)
 		{
-			// Trace the edges progressively from 0% -> 100% right behind the cursor tip!
 			float progress = 1.0f - Mathf.Clamp(zone.PhaseTimer / Mathf.Max(0.01f, zone.PhaseDuration), 0.0f, 1.0f);
 			float drawnDist = progress * zone.TotalPerimeter;
 
@@ -689,31 +688,32 @@ public partial class MouseCursorEnemy : EnemyBase
 				? new Color(0.95f, 0.58f, 1.0f, 0.98f)
 				: new Color(0.55f, 0.86f, 1.0f, 0.98f);
 			Color faintFill = zone.IsRageZone
-				? new Color(0.75f, 0.28f, 1.0f, 0.12f * progress)
-				: new Color(0.22f, 0.56f, 1.0f, 0.12f * progress);
+				? new Color(0.75f, 0.28f, 1.0f, 0.14f * progress)
+				: new Color(0.22f, 0.56f, 1.0f, 0.14f * progress);
 
 			if (partialLocal.Count >= 3)
 			{
 				DrawColoredPolygon(partialLocal.ToArray(), faintFill);
 			}
 
+			// Stepped pixel-art marching edges + pixel tip spark!
+			for (int i = 1; i < partialLocal.Count; i++)
+			{
+				PixelArtDraw.PixelLine(this, partialLocal[i - 1], partialLocal[i], lineCol, 2.0f);
+			}
 			if (partialLocal.Count >= 2)
 			{
-				DrawPolyline(partialLocal.ToArray(), lineCol, 1.8f);
-				// Bright pen-tip spark at the cursor's active drawing point
-				DrawCircle(partialLocal[partialLocal.Count - 1], 2.2f, Colors.White);
+				PixelArtDraw.PixelCrossSpark(this, partialLocal[partialLocal.Count - 1], 1, lineCol, Colors.White, 2.0f);
 			}
 			return;
 		}
 
-		// Completed shape: build local closed contour for filled WarningLock & ExecuteDelete
 		Vector2[] fullLocal = new Vector2[zone.ContourWorld.Length];
 		for (int i = 0; i < zone.ContourWorld.Length; i++)
 		{
 			fullLocal[i] = ToLocal(zone.ContourWorld[i]);
 		}
 
-		// Polygon fill excludes the duplicate closing vertex
 		Vector2[] polyLocal = new Vector2[zone.ContourWorld.Length - 1];
 		System.Array.Copy(fullLocal, polyLocal, polyLocal.Length);
 
@@ -733,14 +733,16 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 
 		DrawColoredPolygon(polyLocal, fillColor);
-		DrawPolyline(fullLocal, borderColor, 1.6f);
+		for (int i = 1; i < fullLocal.Length; i++)
+		{
+			PixelArtDraw.PixelLine(this, fullLocal[i - 1], fullLocal[i], borderColor, 2.0f);
+		}
 
-		// Visual Ctrl+V Paste link line & badge for Copy & Paste echoes!
 		if (zone.IsPasteEcho)
 		{
 			Vector2 centerLocal = ToLocal(zone.CenterWorld);
 			Vector2 srcLocal = ToLocal(zone.PasteSourceWorld);
-			DrawDashedLine(srcLocal, centerLocal, new Color(0.45f, 0.94f, 1.0f, 0.72f), 1.2f, 4.0f);
+			PixelArtDraw.PixelLine(this, srcLocal, centerLocal, new Color(0.45f, 0.94f, 1.0f, 0.78f), 2.0f, dashEvery: 2);
 			if (_uiFont != null)
 			{
 				DrawString(_uiFont, centerLocal + new Vector2(-14.0f, 2.0f), "Ctrl+V", HorizontalAlignment.Left, -1, 5, Colors.White);

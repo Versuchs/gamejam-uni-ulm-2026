@@ -64,14 +64,14 @@ visible = false
 
 [node name="BarRoot" type="Control" parent="BossHud"]
 layout_mode = 3
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -318.0
-offset_top = 8.0
-offset_right = -8.0
-offset_bottom = 34.0
-grow_horizontal = 0
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -155.0
+offset_top = 6.0
+offset_right = 155.0
+offset_bottom = 32.0
+grow_horizontal = 2
 mouse_filter = 2
 
 [node name="NameLabel" type="Label" parent="BossHud/BarRoot"]
@@ -81,7 +81,7 @@ offset_bottom = 12.0
 theme_override_colors/font_color = Color(1, 0.88, 0.72, 1)
 theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 8
-text = "FIREWALL BOSS  [4/4 SEGMENTE]"
+text = "FIREWALL BOSS  [4/4 SEGMENTS]"
 horizontal_alignment = 1
 
 [node name="HpBg" type="ColorRect" parent="BossHud/BarRoot"]

@@ -740,33 +740,32 @@ public partial class MagnifierEnemy : EnemyBase
 
 		if (IsChaosMode)
 		{
-			float auraR = 12.0f + Mathf.Sin(_time * 16.0f) * 2.5f;
-			DrawArc(lens, auraR, 0.0f, Mathf.Tau, 20, new Color(0.85f, 0.42f, 1.0f, 0.45f), 1.4f);
+			float auraR = 12.0f + Mathf.Sin(_time * 16.0f) * 2.0f;
+			PixelArtDraw.PixelRing(this, lens, auraR, new Color(0.85f, 0.42f, 1.0f, 0.55f), 2.0f);
 		}
 
 		if (_state == MagnifierState.Scan)
 		{
-			float halfSpread = 0.28f;
-			Vector2 left = lens + Vector2.FromAngle(_scanAngle - halfSpread) * 115.0f;
-			Vector2 right = lens + Vector2.FromAngle(_scanAngle + halfSpread) * 115.0f;
-			DrawPolygon(
-				new[] { lens, left, right },
-				new[] { new Color(0.45f, 0.90f, 1.0f, 0.26f), new Color(0.45f, 0.90f, 1.0f, 0.02f), new Color(0.45f, 0.90f, 1.0f, 0.02f) }
-			);
-			DrawLine(lens, lens + Vector2.FromAngle(_scanAngle) * 115.0f, new Color(0.65f, 0.96f, 1.0f, 0.42f), 1.0f);
+			float halfSpread = 0.26f;
+			Vector2 left = lens + Vector2.FromAngle(_scanAngle - halfSpread) * 110.0f;
+			Vector2 right = lens + Vector2.FromAngle(_scanAngle + halfSpread) * 110.0f;
+			Vector2 mid = lens + Vector2.FromAngle(_scanAngle) * 110.0f;
+			PixelArtDraw.PixelLine(this, lens, left, new Color(0.45f, 0.90f, 1.0f, 0.35f), 2.0f, dashEvery: 3);
+			PixelArtDraw.PixelLine(this, lens, right, new Color(0.45f, 0.90f, 1.0f, 0.35f), 2.0f, dashEvery: 3);
+			PixelArtDraw.PixelLine(this, lens, mid, new Color(0.65f, 0.96f, 1.0f, 0.55f), 2.0f, dashEvery: 2);
 		}
 		else if (_state == MagnifierState.Spotted)
 		{
-			// Crisp red "BUG FOUND!" lock-on crosshair snapping onto the player!
+			// Pixel-art red "BUG FOUND!" lock-on crosshair snapping onto the player!
 			Vector2 targetLocal = ToLocal(_spottedPosWorld);
 			float t = 1.0f - Mathf.Clamp(_stateTimer / Mathf.Max(0.01f, _stateDuration), 0.0f, 1.0f);
 			float r = Mathf.Lerp(22.0f, 10.0f, t);
 			Color alertCol = new Color(1.0f, 0.28f, 0.42f, 0.95f);
 
-			DrawLine(lens, targetLocal, new Color(1.0f, 0.32f, 0.48f, 0.45f), 1.2f);
-			DrawArc(targetLocal, r, 0.0f, Mathf.Tau, 20, alertCol, 1.6f);
-			DrawLine(targetLocal + new Vector2(-r - 3, 0), targetLocal + new Vector2(r + 3, 0), alertCol, 1.2f);
-			DrawLine(targetLocal + new Vector2(0, -r - 3), targetLocal + new Vector2(0, r + 3), alertCol, 1.2f);
+			PixelArtDraw.PixelLine(this, lens, targetLocal, new Color(1.0f, 0.32f, 0.48f, 0.50f), 2.0f, dashEvery: 2);
+			PixelArtDraw.PixelRing(this, targetLocal, r, alertCol, 2.0f);
+			PixelArtDraw.PixelLine(this, targetLocal + new Vector2(-r - 4, 0), targetLocal + new Vector2(r + 4, 0), alertCol, 2.0f);
+			PixelArtDraw.PixelLine(this, targetLocal + new Vector2(0, -r - 4), targetLocal + new Vector2(0, r + 4), alertCol, 2.0f);
 		}
 		else if (_state == MagnifierState.Charge || _state == MagnifierState.Lock)
 		{
@@ -813,53 +812,40 @@ public partial class MagnifierEnemy : EnemyBase
 				}
 			}
 
-			DrawLensBurst(lens, fade, _pattern == AttackPattern.PrismNova360 ? 16.0f : 12.0f);
+			DrawLensBurst(lens, fade, _pattern == AttackPattern.PrismNova360 ? 14.0f : 10.0f);
 		}
 	}
 
 	private void DrawFocalBurnTelegraph(Vector2 lens, float chargeRatio, bool locked)
 	{
 		Vector2 spot = ToLocal(_burnSpotWorld);
-		float ringR = Mathf.Lerp(22.0f, 9.0f, chargeRatio);
+		float ringR = Mathf.Lerp(22.0f, 10.0f, chargeRatio);
 		bool blink = locked && ((int)(_time * 32.0f) % 2 == 0);
 
-		// Focusing sunlight/moonlight cone from lens straight onto the ground spot
-		Vector2[] cone =
-		{
-			lens + new Vector2(-6.0f, 2.0f),
-			lens + new Vector2(6.0f, 2.0f),
-			spot + new Vector2(ringR * 0.75f, 0.0f),
-			spot + new Vector2(-ringR * 0.75f, 0.0f)
-		};
-		Color coneCol = locked
-			? new Color(1.0f, 0.55f, 0.22f, blink ? 0.34f : 0.18f)
-			: new Color(0.65f, 0.94f, 1.0f, 0.14f + chargeRatio * 0.14f);
-		DrawColoredPolygon(cone, coneCol);
+		Color rayCol = locked
+			? new Color(1.0f, 0.55f, 0.22f, blink ? 0.65f : 0.35f)
+			: new Color(0.65f, 0.94f, 1.0f, 0.35f + chargeRatio * 0.25f);
+		PixelArtDraw.PixelLine(this, lens + new Vector2(-4.0f, 2.0f), spot + new Vector2(-ringR * 0.65f, 0.0f), rayCol, 2.0f, dashEvery: 2);
+		PixelArtDraw.PixelLine(this, lens + new Vector2(4.0f, 2.0f), spot + new Vector2(ringR * 0.65f, 0.0f), rayCol, 2.0f, dashEvery: 2);
 
-		// Ground focal spot scorching inward
 		Color spotCol = locked
 			? (blink ? new Color(1.0f, 0.28f, 0.20f, 0.95f) : new Color(1.0f, 0.90f, 0.35f, 0.95f))
-			: new Color(1.0f, 0.72f, 0.26f, 0.65f + chargeRatio * 0.30f);
+			: new Color(1.0f, 0.72f, 0.26f, 0.68f + chargeRatio * 0.30f);
 
-		DrawRect(new Rect2(spot.X - ringR, spot.Y - 2.5f, ringR * 2.0f, 4.5f), new Color(spotCol.R, spotCol.G, spotCol.B, 0.55f));
-		DrawArc(spot, ringR, Mathf.Pi, Mathf.Tau, 16, spotCol, 1.8f);
-		DrawCircle(spot, 3.0f + chargeRatio * 2.5f, Colors.White);
+		PixelArtDraw.PixelEllipse(this, spot, ringR, 4.0f, new Color(spotCol.R, spotCol.G, spotCol.B, 0.62f), 2.0f);
+		PixelArtDraw.PixelCircle(this, spot, 2.0f + chargeRatio * 3.0f, Colors.White, 2.0f);
 	}
 
 	private void DrawFocalBurnPillar(Vector2 lens, float fade)
 	{
-		Vector2 spot = ToLocal(_burnSpotWorld);
-		Vector2 top = spot + new Vector2(0.0f, -96.0f);
-		float pulse = 0.88f + 0.14f * Mathf.Sin(_time * 48.0f);
+		Vector2 spot = PixelArtDraw.Snap(ToLocal(_burnSpotWorld), 2.0f);
+		PixelArtDraw.PixelBeam(this, lens, spot, new Color(0.65f, 0.96f, 1.0f, 0.75f * fade), new Color(1, 1, 1, fade), 2.0f);
 
-		// Focused beam feeding from the lens into the burning ground point
-		DrawLine(lens, spot, new Color(0.85f, 0.96f, 1.0f, 0.85f * fade), 4.0f * pulse);
-
-		// Blazing vertical burn pillar erupting straight up from the scorched floor!
-		DrawLine(spot, top, new Color(1.0f, 0.34f, 0.12f, 0.50f * fade), 26.0f * pulse);
-		DrawLine(spot, top, new Color(1.0f, 0.78f, 0.26f, 0.82f * fade), 15.0f * pulse);
-		DrawLine(spot, top, new Color(1.0f, 0.98f, 0.85f, fade), 6.5f * pulse);
-		DrawCircle(spot, 14.0f * pulse, new Color(1.0f, 0.85f, 0.40f, 0.85f * fade));
+		// Chunky stepped pixel-art burn pillar!
+		DrawRect(new Rect2(spot.X - 12.0f, spot.Y - 96.0f, 24.0f, 96.0f), new Color(1.0f, 0.34f, 0.12f, 0.52f * fade), true);
+		DrawRect(new Rect2(spot.X - 6.0f, spot.Y - 96.0f, 12.0f, 96.0f), new Color(1.0f, 0.78f, 0.26f, 0.85f * fade), true);
+		DrawRect(new Rect2(spot.X - 2.0f, spot.Y - 96.0f, 4.0f, 96.0f), new Color(1.0f, 0.98f, 0.85f, fade), true);
+		PixelArtDraw.PixelCircle(this, spot, 12.0f, new Color(1.0f, 0.85f, 0.40f, 0.88f * fade), 2.0f);
 	}
 
 	private void DrawMoonGatherEffect(Vector2 lens, float chargeRatio, bool heavy)
@@ -867,23 +853,23 @@ public partial class MagnifierEnemy : EnemyBase
 		int rayHalf = heavy ? 3 : 2;
 		for (int i = -rayHalf; i <= rayHalf; i++)
 		{
-			Vector2 skyStart = lens + new Vector2(i * 19.0f + Mathf.Sin(_time * 7.0f + i) * 3.0f, -100.0f);
+			Vector2 skyStart = lens + new Vector2(i * 19.0f + Mathf.Sin(_time * 7.0f + i) * 3.0f, -96.0f);
 			Color rayCol = i % 2 == 0
-				? new Color(0.55f, 0.92f, 1.0f, 0.24f + chargeRatio * 0.50f)
-				: new Color(0.84f, 0.52f, 1.0f, 0.20f + chargeRatio * 0.45f);
-			DrawLine(skyStart, lens, rayCol, 1.0f + chargeRatio * (heavy ? 1.8f : 1.4f));
+				? new Color(0.55f, 0.92f, 1.0f, 0.30f + chargeRatio * 0.50f)
+				: new Color(0.84f, 0.52f, 1.0f, 0.26f + chargeRatio * 0.45f);
+			PixelArtDraw.PixelLine(this, skyStart, lens, rayCol, 2.0f, dashEvery: 2);
 		}
 
 		if (heavy)
 		{
-			float ringR = Mathf.Lerp(26.0f, 9.0f, chargeRatio);
-			DrawArc(lens, ringR, 0.0f, Mathf.Tau, 24, new Color(0.75f, 0.92f, 1.0f, 0.45f + chargeRatio * 0.5f), 1.6f);
+			float ringR = Mathf.Lerp(26.0f, 10.0f, chargeRatio);
+			PixelArtDraw.PixelRing(this, lens, ringR, new Color(0.75f, 0.92f, 1.0f, 0.50f + chargeRatio * 0.45f), 2.0f);
 		}
 
-		float orbRadius = Mathf.Lerp(2.5f, heavy ? 10.5f : 8.0f, chargeRatio);
-		DrawCircle(lens, orbRadius + 2.5f, new Color(0.62f, 0.42f, 1.0f, 0.35f + chargeRatio * 0.35f));
-		DrawCircle(lens, orbRadius, new Color(0.72f, 0.98f, 1.0f, 0.80f));
-		DrawCircle(lens, orbRadius * 0.5f, Colors.White);
+		float orbRadius = Mathf.Lerp(2.0f, heavy ? 10.0f : 8.0f, chargeRatio);
+		PixelArtDraw.PixelCircle(this, lens, orbRadius + 2.0f, new Color(0.62f, 0.42f, 1.0f, 0.45f + chargeRatio * 0.35f), 2.0f);
+		PixelArtDraw.PixelCircle(this, lens, orbRadius, new Color(0.72f, 0.98f, 1.0f, 0.88f), 2.0f);
+		PixelArtDraw.PixelCircle(this, lens, Mathf.Max(2.0f, orbRadius * 0.45f), Colors.White, 2.0f);
 	}
 
 	private void DrawSightline(Vector2 lens, Vector2 dir, bool locked, int index)
@@ -898,33 +884,32 @@ public partial class MagnifierEnemy : EnemyBase
 		else if (_pattern == AttackPattern.PrismFan)
 		{
 			Color s = PrismSpectrum[index % PrismSpectrum.Length];
-			sightCol = new Color(s.R, s.G, s.B, 0.55f);
+			sightCol = new Color(s.R, s.G, s.B, 0.62f);
 		}
 		else
 		{
-			sightCol = new Color(0.55f, 0.95f, 1.0f, 0.45f);
+			sightCol = new Color(0.55f, 0.95f, 1.0f, 0.52f);
 		}
 
-		DrawLine(lens, lens + dir * BeamLength, sightCol, locked ? 1.8f : 1.0f);
+		PixelArtDraw.PixelLine(this, lens, lens + dir * BeamLength, sightCol, 2.0f, dashEvery: locked ? 0 : 2);
 	}
 
 	private void DrawPrismBeam(Vector2 lens, Vector2 dir, float fade, float halfWidth, Color outerColor)
 	{
-		float pulse = 0.88f + 0.12f * Mathf.Sin(_time * 54.0f);
 		Vector2 beamEnd = lens + dir * BeamLength;
 		Vector2 perp = new Vector2(-dir.Y, dir.X);
 
-		DrawLine(lens, beamEnd, new Color(outerColor.R, outerColor.G, outerColor.B, 0.48f * fade), halfWidth * 2.15f * pulse);
-		DrawLine(lens + perp * 2.4f, beamEnd + perp * 2.4f, new Color(1.0f, 0.35f, 0.72f, 0.62f * fade), 3.2f * pulse);
-		DrawLine(lens - perp * 2.4f, beamEnd - perp * 2.4f, new Color(0.32f, 0.95f, 1.0f, 0.72f * fade), 3.2f * pulse);
-		DrawLine(lens, beamEnd, new Color(0.85f, 0.98f, 1.0f, 0.92f * fade), halfWidth * 1.05f * pulse);
-		DrawLine(lens, beamEnd, new Color(1.0f, 1.0f, 1.0f, fade), 3.8f * pulse);
+		// Crisp stepped pixel-art prism laser beam!
+		PixelArtDraw.PixelLine(this, lens + perp * 4.0f, beamEnd + perp * 4.0f, new Color(outerColor.R, outerColor.G, outerColor.B, 0.62f * fade), 2.0f);
+		PixelArtDraw.PixelLine(this, lens - perp * 4.0f, beamEnd - perp * 4.0f, new Color(outerColor.R, outerColor.G, outerColor.B, 0.62f * fade), 2.0f);
+		PixelArtDraw.PixelLine(this, lens + perp * 2.0f, beamEnd + perp * 2.0f, new Color(1.0f, 0.35f, 0.72f, 0.82f * fade), 2.0f);
+		PixelArtDraw.PixelLine(this, lens - perp * 2.0f, beamEnd - perp * 2.0f, new Color(0.32f, 0.95f, 1.0f, 0.85f * fade), 2.0f);
+		PixelArtDraw.PixelLine(this, lens, beamEnd, new Color(1.0f, 1.0f, 1.0f, fade), 2.0f);
 	}
 
 	private void DrawLensBurst(Vector2 lens, float fade, float radius)
 	{
-		float pulse = 0.88f + 0.12f * Mathf.Sin(_time * 54.0f);
-		DrawCircle(lens, radius * pulse, new Color(0.75f, 0.95f, 1.0f, 0.75f * fade));
-		DrawCircle(lens, radius * 0.55f * pulse, new Color(1.0f, 1.0f, 1.0f, fade));
+		PixelArtDraw.PixelCircle(this, lens, radius, new Color(0.75f, 0.95f, 1.0f, 0.82f * fade), 2.0f);
+		PixelArtDraw.PixelCircle(this, lens, radius * 0.5f, new Color(1.0f, 1.0f, 1.0f, fade), 2.0f);
 	}
 }

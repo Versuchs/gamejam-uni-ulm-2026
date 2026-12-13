@@ -43,30 +43,30 @@ public partial class Global : Node
 
     public static string GetLevelDisplayName(int levelNumber) => levelNumber switch
     {
-        1 => "Sektor 01: Cache-Wald",
-        2 => "Sektor 02: Klippen der Diagnose",
-        3 => "Sektor 03: Firewall-Festung",
-        4 => "Sektor 04: Code-Wolken",
-        5 => "Sektor 05: ChatGBD System-Kern (BOSS)",
-        6 => "Sektor X1: Verfluchtes Labyrinth",
-        7 => "Sektor X2: Turm der 1000 Linsen",
-        8 => "Sektor X3: Doppelte Firewall",
-        9 => "Sektor X4: Compiler-Labyrinth",
-        10 => "Sektor X5: ChatGBD PRO KERNEL (BOSS)",
+        1 => "Sector 01: Cache Woods",
+        2 => "Sector 02: Diagnostic Cliffs",
+        3 => "Sector 03: Firewall Fortress",
+        4 => "Sector 04: Code Clouds",
+        5 => "Sector 05: ChatGBD Core (BOSS)",
+        6 => "Sector X1: Cursed Labyrinth",
+        7 => "Sector X2: Tower of 1000 Lenses",
+        8 => "Sector X3: Twin Firewall Citadel",
+        9 => "Sector X4: Compiler Labyrinth",
+        10 => "Sector X5: ChatGBD PRO CORE (BOSS)",
         _ => $"Level {levelNumber}"
     };
 
     public static string GetLevelEnemyTag(int levelNumber) => levelNumber switch
     {
-        1 => "Slimes & Ritter",
-        2 => "Ritter & Lupen",
-        3 => "Firewall + Verbuggte Ritter & Slimes",
-        4 => "Programmierer & Mauscursor",
+        1 => "Slimes & Knights",
+        2 => "Knights & Magnifiers",
+        3 => "Firewall + Glitched Knights & Slimes",
+        4 => "Programmers & Mouse Cursors",
         5 => "FINAL BOSS: ChatGBD",
-        6 => "Sequenz + Lockdown (Slimes/Ritter)",
-        7 => "Zeit-Relais + Upload (Ritter/Lupen)",
-        8 => "Firewall + Verbuggte Ritter & Slimes",
-        9 => "Sequenz + Upload (Programmierer/Cursor)",
+        6 => "Sequence + Lockdown (Slimes/Knights)",
+        7 => "Timed Relays + Upload (Knights/Magnifiers)",
+        8 => "Firewall + Glitched Knights & Slimes",
+        9 => "Sequence + Upload (Programmers/Cursors)",
         10 => "BOSS GAUNTLET: Firewall + ChatGBD PRO",
         _ => ""
     };
@@ -92,6 +92,7 @@ public partial class Global : Node
         int clamped = Mathf.Clamp(levelNumber, 1, 10);
         CurrentLevel = clamped;
         GetTree().Paused = false;
+        Input.MouseMode = Input.MouseModeEnum.Hidden;
         GetTree().ChangeSceneToFile(GetLevelScenePath(clamped));
     }
 

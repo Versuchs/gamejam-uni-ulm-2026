@@ -11,7 +11,7 @@ public partial class SecurityLaserGate : StaticBody2D
 	public bool IsOpen { get; private set; }
 
 	private float _gateHeight = 96.0f;
-	private string _lockLabelText = "GESPERRT";
+	private string _lockLabelText = "LOCKED";
 	private CollisionShape2D _shape;
 	private Label _label;
 	private float _time;

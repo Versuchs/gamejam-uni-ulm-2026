@@ -61,6 +61,7 @@ public partial class PlayerHealth : Node2D, IDamageable
 	private CpuParticles2D _deathParticles;
 
 	private readonly Dictionary<Node, float> _activeLightSources = new();
+	private readonly List<TileMapLayer> _waterLayers = new();
 	private Vector2 _spawnPosition;
 	private Vector2 _spriteBasePosition;
 
@@ -109,15 +110,82 @@ public partial class PlayerHealth : Node2D, IDamageable
 		MaxHearts = Mathf.Max(1, MaxHearts);
 		CurrentHearts = MaxHearts;
 		_spawnPosition = ResolveInitialSpawnPosition();
+		CallDeferred(nameof(CacheWaterLayers));
 
 		EmitSignal(SignalName.HealthChanged, CurrentHearts, MaxHearts);
 		EmitSignal(SignalName.HealProgressChanged, 0.0f);
+	}
+
+	private void CacheWaterLayers()
+	{
+		_waterLayers.Clear();
+		Node root = GetTree()?.CurrentScene ?? _playerBody?.GetParent();
+		if (root == null)
+		{
+			return;
+		}
+
+		CollectWaterLayersRecursive(root);
+	}
+
+	private void CollectWaterLayersRecursive(Node node)
+	{
+		if (node is TileMapLayer layer && layer.Name.ToString().Contains("water", System.StringComparison.OrdinalIgnoreCase))
+		{
+			_waterLayers.Add(layer);
+		}
+
+		foreach (Node child in node.GetChildren())
+		{
+			CollectWaterLayersRecursive(child);
+		}
+	}
+
+	private bool IsTouchingWater()
+	{
+		if (_playerBody == null || _waterLayers.Count == 0)
+		{
+			return false;
+		}
+
+		// Probe feet & torso points inside the player's collision box (size 8x28 centered at y=+2)
+		Vector2[] probes =
+		{
+			_playerBody.GlobalPosition + new Vector2(0.0f, 12.0f),
+			_playerBody.GlobalPosition + new Vector2(0.0f, 4.0f)
+		};
+
+		foreach (TileMapLayer water in _waterLayers)
+		{
+			if (!GodotObject.IsInstanceValid(water) || !water.Visible)
+			{
+				continue;
+			}
+
+			foreach (Vector2 worldPt in probes)
+			{
+				Vector2I cell = water.LocalToMap(water.ToLocal(worldPt));
+				if (water.GetCellSourceId(cell) != -1)
+				{
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	public override void _PhysicsProcess(double delta)
 	{
 		if (IsDead)
 		{
+			return;
+		}
+
+		// Lethal water hazard check across any WaterLayer TileMapLayer in the level!
+		if (IsTouchingWater())
+		{
+			Kill();
 			return;
 		}
 
@@ -178,6 +246,7 @@ public partial class PlayerHealth : Node2D, IDamageable
 
 		if (CurrentHearts <= 0)
 		{
+			ClearAllStatusEffects();
 			StartDeathSequence(knockbackDir);
 			return;
 		}
@@ -212,6 +281,7 @@ public partial class PlayerHealth : Node2D, IDamageable
 			return;
 		}
 
+		ClearAllStatusEffects();
 		CurrentHearts = 0;
 		ResetHealProgress();
 		EmitSignal(SignalName.HealthChanged, CurrentHearts, MaxHearts);
@@ -252,8 +322,30 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	public void ClearAllStatusEffects()
+	{
+		if (_playerBody != null)
+		{
+			foreach (Node child in _playerBody.GetChildren())
+			{
+				if (child is LevitationDebuff || child is InvertControlsDebuff || child is CodeSlowDebuff || child is LoopDamageDebuff)
+				{
+					_playerBody.RemoveChild(child);
+					child.QueueFree();
+				}
+			}
+		}
+
+		if (_playerMovement != null)
+		{
+			_playerMovement.GravityScale = 1.0f;
+			_playerMovement.InvertControls = false;
+		}
+	}
+
 	public void Respawn()
 	{
+		ClearAllStatusEffects();
 		IsDead = false;
 		_deathElapsed = 0.0f;
 		_deathBurstTriggered = false;

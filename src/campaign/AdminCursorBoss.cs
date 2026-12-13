@@ -184,12 +184,12 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		{
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		// Top-right placement so the Boss HP bar never overlaps the bottom tracker or dialogue box
-		barRoot.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-		barRoot.OffsetLeft = -318.0f;
-		barRoot.OffsetRight = -8.0f;
-		barRoot.OffsetTop = 8.0f;
-		barRoot.OffsetBottom = 34.0f;
+		// Top-center placement so the Boss HP bar sits prominently at the top center
+		barRoot.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+		barRoot.OffsetLeft = -155.0f;
+		barRoot.OffsetRight = 155.0f;
+		barRoot.OffsetTop = 6.0f;
+		barRoot.OffsetBottom = 32.0f;
 
 		_bossTitleLabel = new Label
 		{
@@ -232,8 +232,8 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		if (_bossTitleLabel != null)
 		{
 			string status = IsShielded
-				? " [SCHILD AKTIV — TASKS ERLEDIGEN!]"
-				: (_stunTimer > 0.0f ? " [SCHILD GEBROCHEN!]" : "");
+				? " [SHIELD ACTIVE — COMPLETE TASKS!]"
+				: (_stunTimer > 0.0f ? " [SHIELD BROKEN!]" : "");
 			_bossTitleLabel.Text = $"ADMIN CURSOR // PHASE {BossPhase}/3{status}";
 		}
 

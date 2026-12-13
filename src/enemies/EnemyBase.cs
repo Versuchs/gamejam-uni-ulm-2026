@@ -58,10 +58,12 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 
 	public abstract EnemyType EnemyKind { get; }
 	public int CurrentHp { get; protected set; }
+	public bool IsDying { get; private set; }
 
 	private float _spawnY;
 	private bool _hasSpawnY;
 	private float _glitchAnimTime;
+	private float _deathAnimTimer;
 	private Label _glitchTagLabel;
 
 	protected Sprite2D Sprite;
@@ -96,6 +98,11 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 
 		AddToGroup("enemy");
+		// Place all enemies on Layer 3 (bit 4) so they NEVER physically block or stand on top of the Player (Layer 1),
+		// while Player Projectiles (mask 5 = Layer 1 + Layer 3) and Enemy ContactHitbox (Area2D mask 1) still work 100%!
+		CollisionLayer = 4u;
+		CallDeferred(nameof(RegisterPlayerCollisionExceptions));
+
 		if (IsGlitched)
 		{
 			MaxHp += 2;
@@ -120,6 +127,22 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		OnEnemyReady();
 	}
 
+	private void RegisterPlayerCollisionExceptions()
+	{
+		if (!IsInsideTree() || IsQueuedForDeletion())
+		{
+			return;
+		}
+		foreach (Node node in GetTree().GetNodesInGroup("player"))
+		{
+			if (node is PhysicsBody2D playerBody)
+			{
+				AddCollisionExceptionWith(playerBody);
+				playerBody.AddCollisionExceptionWith(this);
+			}
+		}
+	}
+
 	public void ConfigureFallBounds(float fallDeathY, float maxFallBelowSpawn = 240.0f)
 	{
 		FallDeathY = fallDeathY;
@@ -132,7 +155,7 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 
 	public override void _PhysicsProcess(double delta)
 	{
-		if (Engine.IsEditorHint())
+		if (Engine.IsEditorHint() || IsDying)
 		{
 			return;
 		}
@@ -184,6 +207,12 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 
 		float dt = (float)delta;
+		if (IsDying)
+		{
+			UpdateDeathDissolve(dt);
+			return;
+		}
+
 		if (IsGlitched)
 		{
 			_glitchAnimTime += dt;
@@ -242,15 +271,14 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 			? new Vector2(((step % 3) - 1) * 1.8f, 0.0f)
 			: Vector2.Zero;
 
-		if (Sprite != null)
+		if (Sprite != null && Sprite.Visible)
 		{
 			Sprite.Modulate = mod;
 			Sprite.Offset = jitter;
 		}
-		if (AnimSprite != null)
+		if (AnimSprite != null && AnimSprite.Visible)
 		{
 			AnimSprite.Modulate = mod;
-			AnimSprite.Offset = jitter;
 		}
 
 		if (_glitchTagLabel != null)
@@ -267,7 +295,7 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 
 	public virtual void TakeDamage(int amount, Vector2 hitDirection)
 	{
-		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
+		if (Engine.IsEditorHint() || IsDying || amount <= 0 || CurrentHp <= 0)
 		{
 			return;
 		}
@@ -290,22 +318,74 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 	}
 
+	protected virtual Color GetDeathBurstColor() => EnemyKind switch
+	{
+		EnemyType.Slime => new Color(0.42f, 0.94f, 0.36f, 1.0f),
+		EnemyType.Knight => new Color(0.68f, 0.84f, 1.0f, 1.0f),
+		EnemyType.Programmer => new Color(0.36f, 0.78f, 1.0f, 1.0f),
+		EnemyType.Magnifier => new Color(0.45f, 0.96f, 1.0f, 1.0f),
+		EnemyType.Firewall => new Color(1.0f, 0.48f, 0.16f, 1.0f),
+		_ => new Color(0.92f, 0.42f, 1.0f, 1.0f)
+	};
+
+	protected virtual float GetDeathBurstScale() => EnemyKind == EnemyType.Firewall ? 1.8f : 1.0f;
+
 	protected virtual void Die(Vector2 hitDirection)
 	{
-		if (HitEffectScene != null)
+		if (IsDying)
 		{
-			Node parent = GetParent() ?? GetTree().Root;
-			if (parent != null)
-			{
-				var burst = HitEffectScene.Instantiate<HitEffect>();
-				burst.Initialize(hitDirection, 1.55f);
-				parent.AddChild(burst);
-				burst.GlobalPosition = GlobalPosition + SpriteOffset;
-			}
+			return;
+		}
+
+		IsDying = true;
+		_deathAnimTimer = 0.24f;
+		OverlappingPlayer = null;
+		SetDeferred(CollisionObject2D.PropertyName.CollisionLayer, 0u);
+		SetDeferred(CollisionObject2D.PropertyName.CollisionMask, 0u);
+		if (ContactHitbox != null)
+		{
+			ContactHitbox.SetDeferred(Area2D.PropertyName.Monitoring, false);
+		}
+		if (HpBg != null)
+		{
+			HpBg.Visible = false;
+		}
+
+		Node parent = GetParent() ?? GetTree().Root;
+		if (parent != null)
+		{
+			var deathFx = new PixelDeathBurst();
+			deathFx.Initialize(GetDeathBurstColor(), hitDirection, GetDeathBurstScale());
+			parent.CallDeferred(Node.MethodName.AddChild, deathFx);
+			deathFx.Position = GlobalPosition + SpriteOffset;
 		}
 
 		EmitSignal(SignalName.Defeated);
-		QueueFree();
+	}
+
+	private void UpdateDeathDissolve(float dt)
+	{
+		_deathAnimTimer -= dt;
+		float progress = 1.0f - Mathf.Clamp(_deathAnimTimer / 0.24f, 0.0f, 1.0f);
+		bool flashFrame = ((int)(progress * 18.0f) % 2) == 0;
+		Color col = flashFrame ? new Color(2.4f, 2.4f, 2.4f, 1.0f - progress * 0.8f) : new Color(GetDeathBurstColor().R, GetDeathBurstColor().G, GetDeathBurstColor().B, 1.0f - progress);
+		Vector2 squash = new Vector2(1.0f + progress * 0.45f, Mathf.Max(0.15f, 1.0f - progress * 0.78f));
+
+		if (Sprite != null && Sprite.Visible)
+		{
+			Sprite.Modulate = col;
+			Sprite.Scale = SpriteScale * squash;
+		}
+		if (AnimSprite != null && AnimSprite.Visible)
+		{
+			AnimSprite.Modulate = col;
+			AnimSprite.Scale = SpriteScale * squash;
+		}
+
+		if (_deathAnimTimer <= 0.0f)
+		{
+			QueueFree();
+		}
 	}
 
 	protected virtual void ApplySpriteVisuals()

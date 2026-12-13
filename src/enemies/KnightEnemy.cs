@@ -17,6 +17,7 @@ public partial class KnightEnemy : EnemyBase
 	}
 
 	[ExportGroup("Knight Behavior & Shield")]
+	[Export] public string ColorVariantOverride { get; set; } = "";
 	[Export] public float PatrolSpeed { get; set; } = 36.0f;
 	[Export] public float ChaseSpeed { get; set; } = 74.0f;
 	[Export] public float AttackRange { get; set; } = 30.0f;
@@ -51,9 +52,13 @@ public partial class KnightEnemy : EnemyBase
 	private float _labelTimer;
 	private float _animTime;
 
+	private static readonly string[] KnightColors = { "blue", "green", "red", "yellow" };
+
 	private RayCast2D _floorRay;
 	private Area2D _swordHitbox;
 	private Label _blockLabel;
+	private string _colorVariant = "blue";
+	private string _currentAnim = "";
 
 	protected override void OnEnemyReady()
 	{
@@ -63,6 +68,8 @@ public partial class KnightEnemy : EnemyBase
 			ChaseSpeed *= 1.18f;
 			RecoverDuration *= 0.85f;
 		}
+
+		SetupAnimatedKnightSprite();
 
 		_floorRay = GetNodeOrNull<RayCast2D>("FloorRay");
 		_swordHitbox = GetNodeOrNull<Area2D>("SwordHitbox");
@@ -91,6 +98,78 @@ public partial class KnightEnemy : EnemyBase
 		UpdateFacing();
 	}
 
+	private void SetupAnimatedKnightSprite()
+	{
+		string chosen = !string.IsNullOrWhiteSpace(ColorVariantOverride)
+			? ColorVariantOverride.Trim().ToLowerInvariant()
+			: KnightColors[(int)(GD.Randi() % KnightColors.Length)];
+		_colorVariant = chosen;
+
+		Texture2D idleTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_idle.png");
+		Texture2D walkTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_walk.png");
+		Texture2D attackTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_attack.png");
+		Texture2D blockTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_block.png");
+		if (idleTex == null || walkTex == null)
+		{
+			return;
+		}
+
+		var frames = new SpriteFrames();
+		if (frames.HasAnimation("default"))
+		{
+			frames.RemoveAnimation("default");
+		}
+		AddStripAnimation(frames, "idle", idleTex, 16, 32, 3.5, true);
+		AddStripAnimation(frames, "walk", walkTex, 16, 32, 10.0, true);
+		if (attackTex != null)
+		{
+			AddStripAnimation(frames, "attack", attackTex, 32, 32, 13.5, false);
+		}
+		if (blockTex != null)
+		{
+			AddStripAnimation(frames, "block", blockTex, 32, 32, 14.0, false);
+		}
+
+		AnimSprite ??= GetNodeOrNull<AnimatedSprite2D>("AnimatedSprite2D");
+		if (AnimSprite == null)
+		{
+			AnimSprite = new AnimatedSprite2D
+			{
+				Name = "AnimatedSprite2D",
+				TextureFilter = TextureFilterEnum.Nearest,
+				Position = new Vector2(0.0f, -16.0f),
+				Scale = SpriteScale
+			};
+			AddChild(AnimSprite);
+		}
+		AnimSprite.SpriteFrames = frames;
+		AnimSprite.Visible = true;
+		AnimSprite.Play("idle");
+		_currentAnim = "idle";
+
+		if (Sprite != null)
+		{
+			Sprite.Visible = false;
+		}
+	}
+
+	private static void AddStripAnimation(SpriteFrames frames, string name, Texture2D sheet, int frameW, int frameH, double fps, bool loop)
+	{
+		frames.AddAnimation(name);
+		frames.SetAnimationSpeed(name, fps);
+		frames.SetAnimationLoopMode(name, loop ? SpriteFrames.LoopMode.Linear : SpriteFrames.LoopMode.None);
+		int count = Mathf.Max(1, sheet.GetWidth() / frameW);
+		for (int i = 0; i < count; i++)
+		{
+			var atlas = new AtlasTexture
+			{
+				Atlas = sheet,
+				Region = new Rect2(i * frameW, 0, frameW, frameH)
+			};
+			frames.AddFrame(name, atlas);
+		}
+	}
+
 	public override void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
@@ -110,21 +189,13 @@ public partial class KnightEnemy : EnemyBase
 
 			if (_blockedShotsCount >= Mathf.Max(1, ShieldBlockLimit))
 			{
-				// GUARD BREAK! Shield shatters -> Knight staggered & vulnerable from the front!
+				// GUARD BREAK! Shield shatters -> Knight staggered & vulnerable (pixel pips empty, no text!)
 				_blockedShotsCount = 0;
 				_shieldBrokenTimer = ShieldBrokenDuration;
 				_state = KnightState.Staggered;
 				_stateTimer = ShieldBrokenDuration;
 				Velocity = new Vector2(-_facing * 95.0f, -65.0f);
-				ShowStatusPopup("SHIELD BROKEN!", new Color(1.0f, 0.52f, 0.24f, 1.0f), 1.15f);
 				CallDeferred(nameof(SpawnShieldBreakBurst));
-			}
-			else
-			{
-				Color col = _blockedShotsCount == ShieldBlockLimit - 1
-					? new Color(1.0f, 0.72f, 0.30f, 1.0f)
-					: new Color(0.58f, 0.88f, 1.0f, 1.0f);
-				ShowStatusPopup($"BLOCK ({_blockedShotsCount}/{ShieldBlockLimit})", col, 0.45f);
 			}
 
 			QueueRedraw();
@@ -136,7 +207,6 @@ public partial class KnightEnemy : EnemyBase
 		if (_state == KnightState.Windup)
 		{
 			finalDamage = amount + 1;
-			ShowStatusPopup("COUNTER! +1", new Color(1.0f, 0.92f, 0.36f, 1.0f), 0.55f);
 		}
 
 		base.TakeDamage(finalDamage, hitDirection);
@@ -228,10 +298,19 @@ public partial class KnightEnemy : EnemyBase
 
 		if (KnockbackTimer > 0.0f)
 		{
+			if (_swordHitbox != null && _swordHitbox.Monitoring)
+			{
+				_swordHitbox.Monitoring = false;
+			}
 			vel.X = Mathf.MoveToward(vel.X, 0.0f, 380.0f * dt);
 			Velocity = vel;
 			MoveAndSlide();
 			return;
+		}
+
+		if (_state != KnightState.Slash && _swordHitbox != null && _swordHitbox.Monitoring)
+		{
+			_swordHitbox.Monitoring = false;
 		}
 
 		Node2D player = GetActivePlayer();
@@ -367,6 +446,7 @@ public partial class KnightEnemy : EnemyBase
 				{
 					_shieldBrokenTimer = 0.0f;
 					_state = seesPlayer ? KnightState.Chase : KnightState.Patrol;
+					UpdateFacing();
 				}
 				break;
 		}
@@ -418,6 +498,75 @@ public partial class KnightEnemy : EnemyBase
 			QueueRedraw();
 		}
 
+		// Animate the colorful Knight SpriteFrames cleanly
+		if (AnimSprite != null && AnimSprite.Visible)
+		{
+			bool facingRight = _facing > 0.0f;
+			AnimSprite.FlipH = facingRight;
+
+			string desiredAnim;
+			if (_shieldBlockFlashTimer > 0.0f || _state == KnightState.ShieldRush)
+			{
+				desiredAnim = "block";
+			}
+			else if (_state == KnightState.Windup || _state == KnightState.Slash)
+			{
+				desiredAnim = "attack";
+			}
+			else if (Mathf.Abs(Velocity.X) > 6.0f && IsOnFloor())
+			{
+				desiredAnim = "walk";
+			}
+			else
+			{
+				desiredAnim = "idle";
+			}
+
+			if (desiredAnim != _currentAnim && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation(desiredAnim))
+			{
+				_currentAnim = desiredAnim;
+				AnimSprite.Play(desiredAnim);
+			}
+
+			// Zero-jitter pivot alignment via Position (NEVER Offset, because FlipH mirrors Offset in Godot!)
+			bool isWideAnim = _currentAnim == "attack" || _currentAnim == "block";
+			float pivotX = isWideAnim ? (facingRight ? 8.0f : -8.0f) : 0.0f;
+			AnimSprite.Offset = Vector2.Zero;
+
+			if (_state == KnightState.Staggered)
+			{
+				float shake = ((int)(_animTime * 42.0f) % 2 == 0 ? 1.0f : -1.0f) * 1.2f;
+				AnimSprite.Position = new Vector2(pivotX + shake, -16.0f);
+			}
+			else
+			{
+				AnimSprite.Position = new Vector2(pivotX, -16.0f);
+			}
+
+			if (HitFlashTimer <= 0.0f)
+			{
+				if (_state == KnightState.Staggered)
+				{
+					AnimSprite.Modulate = new Color(1.45f, 0.72f, 0.58f, 1.0f);
+				}
+				else if (_shieldBlockFlashTimer > 0.0f)
+				{
+					AnimSprite.Modulate = new Color(0.85f, 1.25f, 1.55f, 1.0f);
+				}
+				else if (_state == KnightState.Windup)
+				{
+					AnimSprite.Modulate = new Color(1.55f, 1.42f, 0.85f, 1.0f);
+				}
+				else
+				{
+					AnimSprite.Modulate = GetDefaultModulate();
+				}
+			}
+
+			QueueRedraw();
+			return;
+		}
+
 		if (Sprite == null)
 		{
 			return;
@@ -466,43 +615,71 @@ public partial class KnightEnemy : EnemyBase
 			return;
 		}
 
-		// Staggered / Shield Broken dizzy rings above head!
+		// Pixel-art Shield Durability Pips (no text — just crisp pixel squares like ChatGBD!)
+		if (ShieldBlocksFrontalShots && (_blockedShotsCount > 0 || _shieldBrokenTimer > 0.0f || _shieldBlockFlashTimer > 0.0f || IsShieldRaised))
+		{
+			int total = Mathf.Max(1, ShieldBlockLimit);
+			int remaining = _shieldBrokenTimer > 0.0f ? 0 : Mathf.Clamp(total - _blockedShotsCount, 0, total);
+			float spacing = 6.0f;
+			float startX = -((total - 1) * spacing) * 0.5f;
+			float pipY = -36.0f;
+
+			for (int i = 0; i < total; i++)
+			{
+				float px = Mathf.Floor(startX + i * spacing);
+				Color fill;
+				if (i < remaining)
+				{
+					bool lowBlink = remaining == 1 && ((int)(_animTime * 16.0f) % 2 == 0);
+					fill = remaining == 1
+						? (lowBlink ? new Color(1.0f, 0.38f, 0.22f, 1.0f) : new Color(1.0f, 0.78f, 0.28f, 1.0f))
+						: new Color(0.38f, 0.92f, 1.0f, 1.0f);
+				}
+				else
+				{
+					fill = new Color(0.14f, 0.16f, 0.24f, 0.88f);
+				}
+
+				// Clean borderless 4x4 pixel shield pips (no dark frame!)
+				DrawRect(new Rect2(px - 2.0f, pipY - 2.0f, 4.0f, 4.0f), fill, true);
+			}
+		}
+
+		// Staggered / Shield Broken pixel dizzy stars above head!
 		if (_state == KnightState.Staggered)
 		{
-			Vector2 head = new Vector2(0.0f, -26.0f);
+			Vector2 head = new Vector2(0.0f, -30.0f);
 			for (int i = 0; i < 3; i++)
 			{
 				float a = _animTime * 6.5f + i * (Mathf.Tau / 3.0f);
 				Vector2 star = head + new Vector2(Mathf.Cos(a) * 8.0f, Mathf.Sin(a) * 2.5f);
-				DrawCircle(star, 1.8f, new Color(1.0f, 0.88f, 0.35f, 0.95f));
+				PixelArtDraw.Plot(this, star.X, star.Y, new Color(1.0f, 0.88f, 0.35f, 0.95f), 2.0f);
 			}
 		}
 
-		// Open Counter Window glint while Knight lifts shield during Windup!
+		// Pixel-art Counter Window glint while Knight lifts sword during Windup!
 		if (_state == KnightState.Windup)
 		{
 			float pulse = 0.6f + 0.4f * Mathf.Sin(_animTime * 30.0f);
-			Vector2 glint = new Vector2(_facing * 6.0f, -22.0f);
+			Vector2 glint = new Vector2(_facing * 6.0f, -24.0f);
 			Color glintCol = _isHeavySlash
 				? new Color(1.0f, 0.48f, 0.22f, pulse)
 				: new Color(1.0f, 0.94f, 0.42f, pulse);
-			DrawLine(glint + new Vector2(-5, 0), glint + new Vector2(5, 0), glintCol, 1.6f);
-			DrawLine(glint + new Vector2(0, -5), glint + new Vector2(0, 5), glintCol, 1.6f);
-			DrawCircle(glint, 2.0f, Colors.White);
+			PixelArtDraw.PixelCrossSpark(this, glint, 2, glintCol, Colors.White, 2.0f);
 		}
 
-		// Metallic shield deflection spark when blocking a shot!
+		// Pixel-art metallic shield deflection spark when blocking a shot!
 		if (_shieldBlockFlashTimer > 0.0f)
 		{
 			float ratio = Mathf.Clamp(_shieldBlockFlashTimer / 0.28f, 0.0f, 1.0f);
-			Vector2 shieldPos = new Vector2(_facing * 10.0f, -12.0f);
+			Vector2 shieldPos = new Vector2(_facing * 10.0f, -14.0f);
 			float startA = _facing > 0.0f ? -0.95f : Mathf.Pi - 0.95f;
 			float endA = _facing > 0.0f ? 0.95f : Mathf.Pi + 0.95f;
 			Color arcCol = _blockedShotsCount >= ShieldBlockLimit - 1
 				? new Color(1.0f, 0.62f, 0.22f, ratio)
 				: new Color(0.45f, 0.85f, 1.0f, ratio);
-			DrawArc(shieldPos, 11.0f, startA, endA, 12, arcCol, 2.5f);
-			DrawCircle(shieldPos, 4.0f * ratio, new Color(0.95f, 0.98f, 1.0f, ratio));
+			PixelArtDraw.PixelArc(this, shieldPos, 11.0f, startA, endA, arcCol, 2.0f);
+			PixelArtDraw.PixelCrossSpark(this, shieldPos, 1, arcCol, new Color(1, 1, 1, ratio), 2.0f);
 		}
 
 		if (_state != KnightState.Slash)
@@ -512,12 +689,12 @@ public partial class KnightEnemy : EnemyBase
 
 		float progress = 1.0f - Mathf.Clamp(_stateTimer / Mathf.Max(0.01f, SlashDuration), 0.0f, 1.0f);
 		float alpha = 1.0f - progress * 0.7f;
-		Vector2 center = new Vector2(_facing * 12.0f, -13.0f);
-		float startAngle = _facing > 0.0f ? -1.15f : Mathf.Pi - 1.15f;
-		float endAngle = _facing > 0.0f ? 1.05f : Mathf.Pi + 1.05f;
+		Vector2 center = new Vector2(_facing * 12.0f, -14.0f);
+		float startAngle = _facing > 0.0f ? -1.10f : Mathf.Pi - 1.10f;
+		float endAngle = _facing > 0.0f ? 1.00f : Mathf.Pi + 1.00f;
 
-		DrawArc(center, _isHeavySlash ? 18.0f : 15.0f, startAngle, endAngle, 14, new Color(0.85f, 0.94f, 1.0f, alpha * 0.9f), _isHeavySlash ? 4.2f : 3.5f);
-		DrawArc(center, _isHeavySlash ? 15.5f : 13.0f, startAngle, endAngle, 14, new Color(1.0f, 1.0f, 1.0f, alpha), 1.8f);
+		PixelArtDraw.PixelArc(this, center, _isHeavySlash ? 18.0f : 15.0f, startAngle, endAngle, new Color(0.75f, 0.92f, 1.0f, alpha * 0.92f), 2.0f);
+		PixelArtDraw.PixelArc(this, center, _isHeavySlash ? 16.0f : 13.0f, startAngle, endAngle, new Color(1.0f, 1.0f, 1.0f, alpha), 2.0f);
 	}
 
 	private void UpdateFacing()
@@ -525,6 +702,10 @@ public partial class KnightEnemy : EnemyBase
 		if (Sprite != null)
 		{
 			Sprite.FlipH = _facing < 0.0f;
+		}
+		if (AnimSprite != null)
+		{
+			AnimSprite.FlipH = _facing > 0.0f;
 		}
 
 		if (_floorRay != null)
@@ -637,13 +818,12 @@ public partial class KnightShockwave : Area2D
 	public override void _Draw()
 	{
 		float fade = 1.0f - Mathf.Clamp(_traveled / Mathf.Max(1.0f, _maxDistance), 0.0f, 1.0f) * 0.65f;
-		Vector2[] crest =
-		{
-			new Vector2(_dirX * 7.0f, 4.0f),
-			new Vector2(_dirX * 3.0f, -7.0f),
-			new Vector2(-_dirX * 8.0f, 4.0f)
-		};
-		DrawColoredPolygon(crest, new Color(0.55f, 0.92f, 1.0f, 0.85f * fade));
-		DrawLine(new Vector2(-_dirX * 9.0f, 3.0f), new Vector2(_dirX * 7.0f, 3.0f), new Color(1.0f, 1.0f, 1.0f, fade), 2.0f);
+		Color outer = new Color(0.45f, 0.90f, 1.0f, 0.92f * fade);
+		Color core = new Color(1.0f, 1.0f, 1.0f, fade);
+		DrawRect(new Rect2(-8.0f, 2.0f, 16.0f, 2.0f), outer, true);
+		DrawRect(new Rect2(_dirX > 0 ? -4.0f : -6.0f, 0.0f, 10.0f, 2.0f), outer, true);
+		DrawRect(new Rect2(_dirX > 0 ? 0.0f : -4.0f, -2.0f, 6.0f, 2.0f), outer, true);
+		DrawRect(new Rect2(_dirX > 0 ? 2.0f : -4.0f, -4.0f, 4.0f, 2.0f), core, true);
+		DrawRect(new Rect2(-4.0f, 2.0f, 10.0f, 2.0f), core, true);
 	}
 }

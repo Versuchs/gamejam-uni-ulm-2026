@@ -60,7 +60,7 @@ theme_override_colors/font_outline_color = Color(0.04, 0.04, 0.08, 1)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 8
-text = "BUILD V1.0.0  —  ENTKOMME DEM PATCH V1.0.1"
+text = "BUILD V1.0.0  —  ESCAPE PATCH V1.0.1"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1232122523]
@@ -129,7 +129,7 @@ theme_override_colors/font_outline_color = Color(0.03, 0.03, 0.08, 1)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 6
-text = "[A/D] Laufen   [W/Space] Springen   [Pfeiltasten] Schießen   [E] Interagieren   [ESC] Pause"
+text = "[A/D] Move   [W/Space] Jump   [Arrow Keys] Shoot   [E] Hack / Interact   [ESC] Pause"
 horizontal_alignment = 1
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1300878121]

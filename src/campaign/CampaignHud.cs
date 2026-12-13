@@ -66,12 +66,18 @@ public partial class CampaignHud : CanvasLayer
 		Layer = 22;
 		ProcessMode = ProcessModeEnum.Always;
 		_font = GD.Load<FontFile>(FontPath);
+		Input.MouseMode = Input.MouseModeEnum.Hidden;
 
 		BuildObjectiveTracker();
 		BuildToastBanner();
 		BuildDialogueBox();
 		BuildPauseOverlay();
 		BuildCompleteOverlay();
+	}
+
+	public override void _ExitTree()
+	{
+		Input.MouseMode = Input.MouseModeEnum.Visible;
 	}
 
 	public override void _Process(double delta)
@@ -109,6 +115,11 @@ public partial class CampaignHud : CanvasLayer
 	{
 		if (@event is InputEventKey key && key.Pressed && !key.Echo)
 		{
+			if (TerminalHackMinigame.IsActive)
+			{
+				return;
+			}
+
 			if (key.Keycode == Key.Escape && !(_completeOverlay?.Visible ?? false))
 			{
 				TogglePause();
@@ -213,6 +224,7 @@ public partial class CampaignHud : CanvasLayer
 		}
 
 		GetTree().Paused = true;
+		Input.MouseMode = Input.MouseModeEnum.Visible;
 
 		bool isHardMode = levelNumber >= 6;
 		int displayIdx = isHardMode ? (levelNumber - 5) : levelNumber;
@@ -245,36 +257,36 @@ public partial class CampaignHud : CanvasLayer
 			}
 
 			_completeBodyLabel.Text = isHardMode
-				? "Status: OMEGA KERNEL GEKNACKT — ROOT-ZUGRIFF!\n" +
+				? "Status: OMEGA KERNEL BREACHED — ROOT ACCESS!\n" +
 				  "Features:\n" +
-				  " - Glitch kontrolliert jetzt alle 5 Hard-Mode-Sektoren!\n\n" +
+				  " - Glitch now controls all 5 Hard Mode sectors & ChatGBD PRO!\n\n" +
 				  $"{string.Join(" | ", timeLines)}\n" +
-				  $"Hard-Mode Gesamtzeit: {total:F1} s"
-				: "Status: UPDATE V1.0.1 ABGEBROCHEN!\n" +
+				  $"Hard Mode Total Time: {total:F1} s"
+				: "Status: UPDATE V1.0.1 CANCELLED!\n" +
 				  "Features:\n" +
-				  " - Glitch wurde als offizielles FEATURE anerkannt!\n" +
+				  " - Glitch has been promoted to an official FEATURE!\n" +
 				  "Bugfixes:\n" +
-				  " - Admin Cursor, Firewall & Devs ausgetrickst.\n\n" +
+				  " - ChatGBD, Firewall, Cursors & Devs outsmarted.\n\n" +
 				  $"{string.Join(" | ", timeLines)}\n" +
-				  $"Gesamtzeit: {total:F1} s";
+				  $"Total Time: {total:F1} s";
 
-			_completeNextBtn.Text = isHardMode ? "Nochmal ab X1" : "Nochmal ab Level 1";
+			_completeNextBtn.Text = isHardMode ? "Replay from X1" : "Replay from Level 1";
 		}
 		else
 		{
-			_completeTitleLabel.Text = isHardMode ? $"HARD SEKTOR X{displayIdx} GEKNACKT!" : $"SEKTOR 0{displayIdx} GEKNACKT!";
+			_completeTitleLabel.Text = isHardMode ? $"HARD SECTOR X{displayIdx} CLEARED!" : $"SECTOR 0{displayIdx} CLEARED!";
 			_completeTitleLabel.AddThemeColorOverride("font_color", isHardMode
 				? new Color(1.0f, 0.68f, 0.35f, 1.0f)
 				: new Color(0.85f, 0.65f, 1.0f, 1.0f));
 
 			string bestStr = bestTime.HasValue ? $"{bestTime.Value:F2} s" : $"{clearTime:F2} s";
-			string badge = isNewBest ? " (NEUER REKORD!)" : "";
+			string badge = isNewBest ? " (NEW RECORD!)" : "";
 			_completeBodyLabel.Text =
 				$"{epilogueLine}\n\n" +
-				$"Zeit: {clearTime:F2} s{badge}\n" +
-				$"Bestzeit: {bestStr}";
+				$"Time: {clearTime:F2} s{badge}\n" +
+				$"Best Time: {bestStr}";
 
-			_completeNextBtn.Text = isHardMode ? $"Weiter -> Sektor X{displayIdx + 1}" : $"Weiter -> Level {displayIdx + 1}";
+			_completeNextBtn.Text = isHardMode ? $"Next -> Sector X{displayIdx + 1}" : $"Next -> Level {displayIdx + 1}";
 		}
 
 		_completeOverlay.Visible = true;
@@ -333,8 +345,10 @@ public partial class CampaignHud : CanvasLayer
 	{
 		"GLITCH" => new Color(0.82f, 0.52f, 1.0f, 1.0f),
 		"FIREWALL" => new Color(1.0f, 0.52f, 0.22f, 1.0f),
+		"CHATGBD" or "CHATGBD PRO" => new Color(0.28f, 0.96f, 0.76f, 1.0f),
+		"DEVELOPER" => new Color(1.0f, 0.78f, 0.42f, 1.0f),
 		"ADMIN CURSOR" => new Color(1.0f, 0.32f, 0.48f, 1.0f),
-		"PROGRAMMIERER" => new Color(0.45f, 0.96f, 0.62f, 1.0f),
+		"PROGRAMMER" => new Color(0.45f, 0.96f, 0.62f, 1.0f),
 		_ => new Color(0.48f, 0.90f, 1.0f, 1.0f)
 	};
 
@@ -348,6 +362,7 @@ public partial class CampaignHud : CanvasLayer
 		bool open = !_pauseOverlay.Visible;
 		_pauseOverlay.Visible = open;
 		GetTree().Paused = open;
+		Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Hidden;
 	}
 
 	private void BuildObjectiveTracker()
@@ -369,7 +384,7 @@ public partial class CampaignHud : CanvasLayer
 		vbox.AddThemeConstantOverride("separation", 2);
 
 		var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		_levelHeaderLabel = CreatePixelLabel("SEKTOR 01", 7, new Color(0.86f, 0.72f, 1.0f, 1.0f));
+		_levelHeaderLabel = CreatePixelLabel("SECTOR 01", 7, new Color(0.86f, 0.72f, 1.0f, 1.0f));
 		_levelHeaderLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		_timerLabel = CreatePixelLabel("00:00.0", 7, new Color(0.65f, 0.95f, 1.0f, 1.0f));
 		_timerLabel.HorizontalAlignment = HorizontalAlignment.Right;
@@ -394,8 +409,8 @@ public partial class CampaignHud : CanvasLayer
 		_toastPanel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
 		_toastPanel.OffsetLeft = 140.0f;
 		_toastPanel.OffsetRight = -140.0f;
-		_toastPanel.OffsetTop = 6.0f;
-		_toastPanel.OffsetBottom = 28.0f;
+		_toastPanel.OffsetTop = 36.0f;
+		_toastPanel.OffsetBottom = 58.0f;
 		_toastPanel.Visible = false;
 		_toastPanel.MouseFilter = Control.MouseFilterEnum.Ignore;
 
@@ -429,7 +444,7 @@ public partial class CampaignHud : CanvasLayer
 		_speakerLabel = CreatePixelLabel("[GLITCH]", 8, new Color(0.82f, 0.52f, 1.0f, 1.0f));
 		_speakerLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 
-		_continueHintLabel = CreatePixelLabel("[SPACE / E -> Weiter]", 6, new Color(0.75f, 0.80f, 0.92f, 0.90f));
+		_continueHintLabel = CreatePixelLabel("[SPACE / E -> Next]", 6, new Color(0.75f, 0.80f, 0.92f, 0.90f));
 		_continueHintLabel.HorizontalAlignment = HorizontalAlignment.Right;
 
 		topRow.AddChild(_speakerLabel);
@@ -454,7 +469,7 @@ public partial class CampaignHud : CanvasLayer
 		};
 		_pauseOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 
-		var panel = CreateDarkPanel(new Color(0.09f, 0.10f, 0.16f, 0.96f), new Color(0.90f, 0.48f, 0.18f, 1.0f));
+		var panel = CreateDarkPanel(new Color(0.08f, 0.10f, 0.17f, 0.96f), new Color(0.28f, 0.92f, 0.96f, 1.0f));
 		panel.SetAnchorsPreset(Control.LayoutPreset.Center);
 		panel.OffsetLeft = -115.0f;
 		panel.OffsetRight = 115.0f;
@@ -464,34 +479,37 @@ public partial class CampaignHud : CanvasLayer
 		var vbox = new VBoxContainer();
 		vbox.AddThemeConstantOverride("separation", 6);
 
-		var title = CreatePixelLabel("PAUSE", 12, new Color(1.0f, 0.86f, 0.55f, 1.0f));
+		var title = CreatePixelLabel("PAUSED", 12, new Color(0.45f, 0.96f, 1.0f, 1.0f));
 		title.HorizontalAlignment = HorizontalAlignment.Center;
 		vbox.AddChild(title);
 
-		var resumeBtn = CreateMenuButton("Weiter spielen");
+		var resumeBtn = CreateMenuButton("Resume");
 		resumeBtn.Pressed += TogglePause;
 		vbox.AddChild(resumeBtn);
 
-		var restartBtn = CreateMenuButton("Level neu starten");
+		var restartBtn = CreateMenuButton("Restart Level");
 		restartBtn.Pressed += () =>
 		{
 			GetTree().Paused = false;
+			Input.MouseMode = Input.MouseModeEnum.Hidden;
 			EmitSignal(SignalName.RestartLevelRequested);
 		};
 		vbox.AddChild(restartBtn);
 
-		var selectBtn = CreateMenuButton("Level-Auswahl");
+		var selectBtn = CreateMenuButton("Level Select");
 		selectBtn.Pressed += () =>
 		{
 			GetTree().Paused = false;
+			Input.MouseMode = Input.MouseModeEnum.Visible;
 			GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
 		};
 		vbox.AddChild(selectBtn);
 
-		var menuBtn = CreateMenuButton("Hauptmenü");
+		var menuBtn = CreateMenuButton("Main Menu");
 		menuBtn.Pressed += () =>
 		{
 			GetTree().Paused = false;
+			Input.MouseMode = Input.MouseModeEnum.Visible;
 			GetTree().ChangeSceneToFile("res://scenes/StartScreen.tscn");
 		};
 		vbox.AddChild(menuBtn);
@@ -520,7 +538,7 @@ public partial class CampaignHud : CanvasLayer
 		var vbox = new VBoxContainer();
 		vbox.AddThemeConstantOverride("separation", 8);
 
-		_completeTitleLabel = CreatePixelLabel("SEKTOR GEKNACKT!", 11, new Color(0.85f, 0.65f, 1.0f, 1.0f));
+		_completeTitleLabel = CreatePixelLabel("SECTOR CLEARED!", 11, new Color(0.85f, 0.65f, 1.0f, 1.0f));
 		_completeTitleLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		vbox.AddChild(_completeTitleLabel);
 
@@ -534,26 +552,29 @@ public partial class CampaignHud : CanvasLayer
 		btnRow.Alignment = BoxContainer.AlignmentMode.Center;
 		btnRow.AddThemeConstantOverride("separation", 10);
 
-		_completeNextBtn = CreateMenuButton("Weiter");
+		_completeNextBtn = CreateMenuButton("Next");
 		_completeNextBtn.Pressed += () =>
 		{
 			GetTree().Paused = false;
+			Input.MouseMode = Input.MouseModeEnum.Hidden;
 			EmitSignal(SignalName.NextLevelRequested);
 		};
 		btnRow.AddChild(_completeNextBtn);
 
-		var selectBtn = CreateMenuButton("Level-Auswahl");
+		var selectBtn = CreateMenuButton("Level Select");
 		selectBtn.Pressed += () =>
 		{
 			GetTree().Paused = false;
+			Input.MouseMode = Input.MouseModeEnum.Visible;
 			GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
 		};
 		btnRow.AddChild(selectBtn);
 
-		var homeBtn = CreateMenuButton("Menü");
+		var homeBtn = CreateMenuButton("Menu");
 		homeBtn.Pressed += () =>
 		{
 			GetTree().Paused = false;
+			Input.MouseMode = Input.MouseModeEnum.Visible;
 			GetTree().ChangeSceneToFile("res://scenes/StartScreen.tscn");
 		};
 		btnRow.AddChild(homeBtn);
@@ -634,8 +655,8 @@ public partial class CampaignHud : CanvasLayer
 		};
 		var hover = new StyleBoxFlat
 		{
-			BgColor = new Color(0.28f, 0.22f, 0.42f, 1.0f),
-			BorderColor = new Color(0.95f, 0.56f, 0.22f, 1.0f),
+			BgColor = new Color(0.18f, 0.28f, 0.38f, 1.0f),
+			BorderColor = new Color(0.32f, 0.94f, 0.98f, 1.0f),
 			BorderWidthLeft = 2,
 			BorderWidthRight = 2,
 			BorderWidthTop = 2,

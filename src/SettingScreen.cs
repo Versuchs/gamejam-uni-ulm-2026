@@ -6,6 +6,7 @@ public partial class SettingScreen : Control
 
 	public override void _Ready()
 	{
+		Input.MouseMode = Input.MouseModeEnum.Visible;
 		var slider = GetNode<HSlider>("HSlider");
 		slider.SetValueNoSignal(AudioServer.GetBusVolumeLinear(_masterBus) * 100);
 		slider.ValueChanged += _on_h_slider_value_changed;

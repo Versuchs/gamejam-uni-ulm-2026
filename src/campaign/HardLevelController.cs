@@ -80,7 +80,7 @@ public partial class HardLevelController : Node2D
 	// Hard Level 5 Omega Boss Gauntlet state
 	private bool _omegaBossAwakened;
 	private ChatGbdBoss _omegaChatBoss;
-	private InteractiveTaskNode _omegaRegenNode;
+	private AudioStreamPlayer _musicPlayer;
 
 	private double _elapsedSeconds;
 	private float _levelFallDeathY = 300.0f;
@@ -98,7 +98,54 @@ public partial class HardLevelController : Node2D
 		_hud.NextLevelRequested += OnNextLevelRequested;
 		_hud.RestartLevelRequested += OnRestartLevelRequested;
 
+		SetupHardLevelMusic();
+
 		CallDeferred(nameof(SetupHardLevelDeferred));
+	}
+
+	private void SetupHardLevelMusic()
+	{
+		_musicPlayer = new AudioStreamPlayer
+		{
+			Name = "HardLevelMusicPlayer",
+			ProcessMode = ProcessModeEnum.Always,
+			VolumeDb = -10.0f
+		};
+		AddChild(_musicPlayer);
+		_musicPlayer.Finished += () =>
+		{
+			if (GodotObject.IsInstanceValid(_musicPlayer) && _musicPlayer.Stream != null)
+			{
+				_musicPlayer.Play();
+			}
+		};
+
+		PlayMusicTrack("res://assets/audio/GamePlay.mp3");
+	}
+
+	private void PlayMusicTrack(string resPath)
+	{
+		if (_musicPlayer == null)
+		{
+			return;
+		}
+		AudioStream stream = GD.Load<AudioStream>(resPath);
+		if (stream == null)
+		{
+			return;
+		}
+		if (stream is AudioStreamMP3 mp3)
+		{
+			mp3.Loop = true;
+		}
+		else if (stream is AudioStreamWav wav)
+		{
+			wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+			wav.LoopBegin = 0;
+			wav.LoopEnd = wav.Data.Length / 4;
+		}
+		_musicPlayer.Stream = stream;
+		_musicPlayer.Play();
 	}
 
 	private void LoadScenes()
@@ -173,7 +220,7 @@ public partial class HardLevelController : Node2D
 				&& _player != null && _player.GlobalPosition.X >= 2680.0f)
 			{
 				_lockGateLeft.SetOpen(false);
-				_hud?.ShowToast("LOCKDOWN WIEDER AKTIV!", new Color(1.0f, 0.45f, 0.32f, 1.0f), 2.0f);
+				_hud?.ShowToast("LOCKDOWN RE-ENGAGED!", new Color(1.0f, 0.45f, 0.32f, 1.0f), 2.0f);
 			}
 		}
 
@@ -207,7 +254,7 @@ public partial class HardLevelController : Node2D
 				entry.Current = 0;
 			}
 
-			_hud?.ShowToast("ZEIT ABGELAUFEN! Alle Relais zurückgesetzt!", new Color(1.0f, 0.35f, 0.42f, 1.0f), 3.4f);
+			_hud?.ShowToast("TIME EXPIRED! All relays reset!", new Color(1.0f, 0.35f, 0.42f, 1.0f), 3.4f);
 		}
 	}
 
@@ -242,7 +289,7 @@ public partial class HardLevelController : Node2D
 
 	private void OnPlayerDied()
 	{
-		_hud?.ShowToast("HARD MODE: Zurück zum letzten Checkpoint!", new Color(1.0f, 0.42f, 0.50f, 1.0f), 2.2f);
+		_hud?.ShowToast("HARD MODE: Returning to last Checkpoint!", new Color(1.0f, 0.42f, 0.50f, 1.0f), 2.2f);
 	}
 
 	private void OnPlayerRespawned(Vector2 pos)
@@ -251,24 +298,24 @@ public partial class HardLevelController : Node2D
 		if (HardLevelNumber == 1 && _lockdownTriggered && !_lockdownCompleted && _lockGateLeft != null && pos.X < 2624.0f)
 		{
 			_lockGateLeft.SetOpen(true);
-			_hud?.ShowToast("Tor kurz geöffnet — zurück in den Tresor!", new Color(0.55f, 0.96f, 1.0f, 1.0f), 2.8f);
+			_hud?.ShowToast("Gate briefly reopened — get back inside the Vault!", new Color(0.55f, 0.96f, 1.0f, 1.0f), 2.8f);
 			return;
 		}
 
-		_hud?.ShowToast("Neustart am Checkpoint!", new Color(0.75f, 0.52f, 1.0f, 1.0f), 1.6f);
+		_hud?.ShowToast("Respawned at Checkpoint!", new Color(0.75f, 0.52f, 1.0f, 1.0f), 1.6f);
 	}
 
 	// =========================================================================
-	// HARD LEVEL 1: Sektor X1 — Das Verfluchte Labyrinth (Slimes & Ritter)
+	// HARD LEVEL 1: Sector X1 — The Cursed Labyrinth (Slimes & Knights)
 	// =========================================================================
 	private void BuildHardLevel1()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "Das Labyrinth-Protokoll ist geknackt! Als nächstes wartet der Turm der tausend Linsen.";
+		_epilogueLine = "Labyrinth protocol cracked! Next up: the Tower of a Thousand Lenses.";
 
-		AddObjective("seq_x1", "Sequenz-Nodes #1->#4 hacken [E]", 4);
-		AddObjective("knights_x1", "Antivirus-Ritter besiegen", 5);
-		AddObjective("lockdown_x1", "Tresor-Lockdown (2 Wellen)", 2);
+		AddObjective("seq_x1", "Hack Sequence Nodes #1->#4 [E]", 4);
+		AddObjective("knights_x1", "Defeat Antivirus Knights", 5);
+		AddObjective("lockdown_x1", "Vault Lockdown (2 Waves)", 2);
 
 		SpawnCheckpointLamp(80, 0);
 		SpawnCheckpointLamp(1504, 0);
@@ -298,7 +345,7 @@ public partial class HardLevelController : Node2D
 
 		// Vault Lockdown Trigger Zone
 		var trigger = new StoryTriggerZone();
-		trigger.Configure("SYSTEM X1", "TRESOR-LOCKDOWN AKTIVIERT! Überlebe 2 Gegner-Wellen!", new Vector2(44.0f, 160.0f));
+		trigger.Configure("SYSTEM X1", "VAULT LOCKDOWN ENGAGED! Survive 2 enemy waves!", new Vector2(44.0f, 160.0f));
 		GetParent().AddChild(trigger);
 		trigger.GlobalPosition = new Vector2(2840.0f, -40.0f);
 		trigger.StoryTriggered += (spk, msg, _) =>
@@ -314,9 +361,9 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3360, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("SYSTEM HARD-MODE", "SEKTOR X1: DAS VERFLUCHTE LABYRINTH. Erweiterte Sicherheits-Quests aktiv!"),
-			new CampaignHud.DialogueLine("GLITCH", "Heftig! 4 Nodes müssen in EXAKTER Reihenfolge (#1 → #2 → #3 → #4) gehackt werden – oben, unten und über dem Abgrund!"),
-			new CampaignHud.DialogueLine("GLITCH", "Erledige 5 Ritter und überlebe am Ende den 2-Wellen-Tresor-Lockdown! Tipp: 3 Treffer brechen den Ritter-Schild!")
+			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "SECTOR X1: THE CURSED LABYRINTH. Advanced security quests online!"),
+			new CampaignHud.DialogueLine("GLITCH", "Intense! 4 Nodes must be hacked in EXACT order (#1 -> #2 -> #3 -> #4) across high platforms and deep vaults!"),
+			new CampaignHud.DialogueLine("GLITCH", "Defeat 5 Knights and survive the 2-wave Vault Lockdown at the end! Tip: 3 frontal hits shatter a Knight's shield!")
 		);
 	}
 
@@ -326,7 +373,7 @@ public partial class HardLevelController : Node2D
 		_lockGateRight?.SetOpen(false);
 		_lockdownWave = 1;
 		_lockdownEnemiesAlive = 4;
-		_hud?.ShowToast("TRESOR-LOCKDOWN: WELLE 1/2!", new Color(1.0f, 0.45f, 0.32f, 1.0f), 3.0f);
+		_hud?.ShowToast("VAULT LOCKDOWN: WAVE 1/2!", new Color(1.0f, 0.45f, 0.32f, 1.0f), 3.0f);
 
 		SpawnLockdownEnemy(_slimeScene, 2720, 0, null);
 		SpawnLockdownEnemy(_knightScene, 2816, -48, "knights_x1");
@@ -338,7 +385,7 @@ public partial class HardLevelController : Node2D
 	{
 		_lockdownWave = 2;
 		_lockdownEnemiesAlive = 5;
-		_hud?.ShowToast("TRESOR-LOCKDOWN: WELLE 2/2 (FINAL)!", new Color(1.0f, 0.30f, 0.42f, 1.0f), 3.2f);
+		_hud?.ShowToast("VAULT LOCKDOWN: WAVE 2/2 (FINAL)!", new Color(1.0f, 0.30f, 0.42f, 1.0f), 3.2f);
 
 		SpawnLockdownEnemy(_slimeScene, 2690, 0, null);
 		SpawnLockdownEnemy(_knightScene, 2784, 0, "knights_x1");
@@ -374,22 +421,22 @@ public partial class HardLevelController : Node2D
 			_lockdownCompleted = true;
 			_lockGateLeft?.SetOpen(true);
 			_lockGateRight?.SetOpen(true);
-			_hud?.ShowToast("LOCKDOWN ÜBERLEBT! Laser-Tore offen!", new Color(0.45f, 1.0f, 0.72f, 1.0f), 3.5f);
+			_hud?.ShowToast("LOCKDOWN SURVIVED! Laser gates unlocked!", new Color(0.45f, 1.0f, 0.72f, 1.0f), 3.5f);
 		}
 	}
 
 	// =========================================================================
-	// HARD LEVEL 2: Sektor X2 — Turm der tausend Linsen (Ritter & Lupen)
+	// HARD LEVEL 2: Sector X2 — Tower of 1000 Lenses (Knights & Magnifiers)
 	// =========================================================================
 	private void BuildHardLevel2()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "Alle Prisma-Relais und Debug-Lupen ausgeschaltet! Nächstes Ziel: Zitadelle der doppelten Firewall.";
+		_epilogueLine = "All Prism Relays and Debug Magnifiers eliminated! Next target: Twin Firewall Citadel.";
 
-		AddObjective("relay_x2", "ZEIT-RELAIS (26s) zerschießen", 3);
-		AddObjective("keys_x2", "Keycards für Ost-Tor sammeln", 2);
-		AddObjective("upload_x2", "Ost-Upload halten (10s)", 1);
-		AddObjective("mags_x2", "Debug-Lupen ausschalten", 4);
+		AddObjective("relay_x2", "TIMED RELAYS (26s) shoot all", 3);
+		AddObjective("keys_x2", "Collect Keycards for East Gate", 2);
+		AddObjective("upload_x2", "Hold East Upload Zone (10s)", 1);
+		AddObjective("mags_x2", "Eliminate Debug Magnifiers", 4);
 
 		SpawnCheckpointLamp(80, 0);
 		SpawnCheckpointLamp(1584, 0);
@@ -398,19 +445,19 @@ public partial class HardLevelController : Node2D
 		// Quest 1: 26-second Timed Relay Chain across Tiers 2 & 3!
 		var relays = new List<InteractiveTaskNode>
 		{
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "relay_x2", 580, -48, true, "Relais A!", "AKTIV!", hp: 2, keepAlive: true),
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "relay_x2", 992, -96, true, "Relais B!", "AKTIV!", hp: 2, keepAlive: true),
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "relay_x2", 1424, -48, true, "Relais C!", "AKTIV!", hp: 2, keepAlive: true)
+			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "relay_x2", 580, -48, true, "Relay A!", "ACTIVE!", hp: 2, keepAlive: true),
+			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "relay_x2", 992, -96, true, "Relay B!", "ACTIVE!", hp: 2, keepAlive: true),
+			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "relay_x2", 1424, -48, true, "Relay C!", "ACTIVE!", hp: 2, keepAlive: true)
 		};
 		SetupTimedRelay("relay_x2", relays, 26.0f);
 
 		// Quest 2: 2 Keycards (Upper Tower + Lower Vault) unlocking the East Laser Gate at X=2336
-		_sectorGate = SpawnLaserGate(2336, 0, 120.0f, "2 KEYCARDS NÖTIG", startOpen: false);
+		_sectorGate = SpawnLaserGate(2336, 0, 120.0f, "2 KEYCARDS NEEDED", startOpen: false);
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "keys_x2", 1920, -116, false, "Keycard #1", "KEYCARD!");
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "keys_x2", 2128, 32, false, "Keycard #2", "KEYCARD!");
 
 		// Quest 3: 10s Hold-the-Zone Upload in the East Arena (triggers ambush!)
-		UploadHoldZone zone = SpawnUploadZone("upload_x2", "PRISMA-UPLOAD", 2784, 0, 10.0f, 52.0f);
+		UploadHoldZone zone = SpawnUploadZone("upload_x2", "PRISM UPLOAD", 2784, 0, 10.0f, 52.0f);
 		zone.UploadStarted += _ => CallDeferred(nameof(SpawnX2UploadAmbush));
 
 		// Enemies distributed across the 3-tier Prism Tower
@@ -426,38 +473,38 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3184, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("SYSTEM HARD-MODE", "SEKTOR X2: TURM DER TAUSEND LINSEN. Zeit-Relais & Laser-Schranken aktiv!"),
-			new CampaignHud.DialogueLine("GLITCH", "Zerschieße zuerst alle 3 Relais-Kristalle innerhalb von 26 Sekunden (sonst resetten sie!), sammle dann 2 Keycards für das Ost-Tor!"),
-			new CampaignHud.DialogueLine("GLITCH", "Dahinter wartet ein 10-Sekunden-Upload unter Beschuss! Tipp: Schieß auf Lupen während sie laden für 2x Crit!")
+			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "SECTOR X2: TOWER OF 1000 LENSES. Timed Relays & Laser Gates active!"),
+			new CampaignHud.DialogueLine("GLITCH", "First shoot all 3 Relay Crystals within 26 seconds (or they reset!), then grab 2 Keycards for the East Gate!"),
+			new CampaignHud.DialogueLine("GLITCH", "Beyond the gate awaits a 10-second Upload under ambush! Tip: Shoot Magnifiers while charging for 2x Crit!")
 		);
 	}
 
 	private void SpawnX2UploadAmbush()
 	{
-		_hud?.ShowToast("HINTERHALT! Halte die Upload-Zone!", new Color(1.0f, 0.45f, 0.35f, 1.0f), 3.0f);
+		_hud?.ShowToast("AMBUSH! Hold the Upload Zone!", new Color(1.0f, 0.45f, 0.35f, 1.0f), 3.0f);
 		SpawnGroundEnemy(_knightScene, 2560, 0, null);
 		SpawnAirEnemy(_magnifierScene, 2680, -64, "mags_x2");
 	}
 
 	// =========================================================================
-	// HARD LEVEL 3: Sektor X3 — Zitadelle der doppelten Firewall (Firewall + Verbuggte Ritter & Slimes)
+	// HARD LEVEL 3: Sector X3 — Twin Firewall Citadel (Firewall + Glitched Knights & Slimes)
 	// =========================================================================
 	private void BuildHardLevel3()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "Beide Firewalls geschmolzen! Jetzt tief hinein ins Compiler-Labyrinth der Programmierer & Mauscursor!";
+		_epilogueLine = "Both Firewalls melted! Now deep into the Compiler Labyrinth of Programmers & Mouse Cursors!";
 
-		AddObjective("cool_x3", "ZEIT-KÜHLKERNE (24s) sprengen", 3);
-		AddObjective("outpost_x3", "3-Segment Vorposten besiegen", 1);
-		AddObjective("gate_x3", "Zitadellen-Tor hacken [E]", 1);
-		AddObjective("upload_x3", "Überladungs-Zone halten (10s)", 1);
+		AddObjective("cool_x3", "TIMED CORES (24s) destroy all", 3);
+		AddObjective("outpost_x3", "Defeat 3-Segment Outpost FW", 1);
+		AddObjective("gate_x3", "Hack Citadel Gate [E]", 1);
+		AddObjective("upload_x3", "Hold Overload Zone (10s)", 1);
 		AddObjective("overlord_x3", "5-Segment OVERLORD FIREWALL", 1);
 
 		SpawnCheckpointLamp(80, 0);
 		SpawnCheckpointLamp(1456, 0);
 		SpawnCheckpointLamp(2368, 0);
 
-		// Verbuggte Slimes & Verbuggte Ritter defending the Firewall fortress
+		// Glitched Slimes & Glitched Knights defending the Firewall fortress
 		SpawnGroundEnemy(_slimeScene, 420, 0, null, e => e.IsGlitched = true);
 		SpawnGroundEnemy(_knightScene, 760, 0, null, e => e.IsGlitched = true);
 		SpawnGroundEnemy(_slimeScene, 1120, 0, null, e => e.IsGlitched = true);
@@ -467,14 +514,14 @@ public partial class HardLevelController : Node2D
 		// Quest 1: 24-second Timed Cooling Core chain on the catwalks
 		var cores = new List<InteractiveTaskNode>
 		{
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cool_x3", 544, -48, true, "Kühlkern #1", "GESPRENGT!", hp: 3, keepAlive: true),
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cool_x3", 912, -48, true, "Kühlkern #2", "GESPRENGT!", hp: 3, keepAlive: true),
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cool_x3", 1248, -48, true, "Kühlkern #3", "GESPRENGT!", hp: 3, keepAlive: true)
+			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cool_x3", 544, -48, true, "Core #1", "DETONATED!", hp: 3, keepAlive: true),
+			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cool_x3", 912, -48, true, "Core #2", "DETONATED!", hp: 3, keepAlive: true),
+			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "cool_x3", 1248, -48, true, "Core #3", "DETONATED!", hp: 3, keepAlive: true)
 		};
 		SetupTimedRelay("cool_x3", cores, 24.0f);
 
 		// Quest 2: 3-Segment Outpost Firewall + Locked Gate Terminal
-		_sectorGate = SpawnLaserGate(2272, 0, 128.0f, "TOR GESPERRT", startOpen: false);
+		_sectorGate = SpawnLaserGate(2272, 0, 128.0f, "GATE LOCKED", startOpen: false);
 		EnemyBase outpost = SpawnGroundEnemy(_firewallScene, 2064, 0, "outpost_x3", e =>
 		{
 			if (e is FirewallEnemy fw)
@@ -489,16 +536,16 @@ public partial class HardLevelController : Node2D
 			outpost.Defeated += () =>
 			{
 				_outpostFirewallDead = true;
-				_hud?.ShowToast("Vorposten zerstört! Hacke das Tor-Terminal [E]!", new Color(0.48f, 1.0f, 0.78f, 1.0f), 3.4f);
+				_hud?.ShowToast("Outpost destroyed! Hack the Gate Terminal [E]!", new Color(0.48f, 1.0f, 0.78f, 1.0f), 3.4f);
 			};
 		}
 
-		InteractiveTaskNode gateTerm = SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "gate_x3", 2208, 0, true, "[E] Zitadelle öffnen", "TOR OFFEN!", hackDuration: 1.1f);
+		InteractiveTaskNode gateTerm = SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "gate_x3", 2208, 0, true, "[E] Open Citadel", "GATE OPEN!", hackDuration: 1.1f);
 		gateTerm.CanActivateCheck = () => _outpostFirewallDead;
-		gateTerm.LockedHintText = "Erst Vorposten besiegen!";
+		gateTerm.LockedHintText = "Defeat Outpost first!";
 
 		// Quest 3: 10s Overload Hold Zone in front of the 5-Segment Overlord Firewall
-		SpawnUploadZone("upload_x3", "OVERLOAD-ZONE", 2640, 0, 10.0f, 52.0f);
+		SpawnUploadZone("upload_x3", "OVERLOAD ZONE", 2640, 0, 10.0f, 52.0f);
 
 		// Quest 4: 5-Segment OVERLORD FIREWALL BOSS (60 HP!)
 		SpawnGroundEnemy(_firewallScene, 3184, 0, "overlord_x3", e =>
@@ -514,25 +561,25 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3360, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("FIREWALL", "SEKTOR X3: ZITADELLE DER DOPPELTEN FIREWALL! Meine verbuggten Ritter & Slimes halten dich auf, bis der Overlord dich grillt!"),
-			new CampaignHud.DialogueLine("GLITCH", "Erst alle 3 Kühlkerne in 24 Sekunden sprengen, dann den 3-Segment-Vorposten knacken und das Zitadellen-Tor hacken!"),
-			new CampaignHud.DialogueLine("GLITCH", "Tipp: Triff das leuchtende PORT 80 Segment für 2x Crit und zerstöre Mini-Firewalls für BACKFIRE-Schaden!")
+			new CampaignHud.DialogueLine("FIREWALL", "SECTOR X3: TWIN FIREWALL CITADEL! My Glitched Knights & Slimes will slow you down until the Overlord incinerates you!"),
+			new CampaignHud.DialogueLine("GLITCH", "Blow up all 3 Cooling Cores within 24 seconds, take down the 3-Segment Outpost, and hack the Citadel Gate!"),
+			new CampaignHud.DialogueLine("GLITCH", "Tip: Hit the glowing PORT 80 segment for 2x Crit and destroy Mini-Firewalls for BACKFIRE damage!")
 		);
 	}
 
 	// =========================================================================
-	// HARD LEVEL 4: Sektor X4 — Das Compiler-Labyrinth (Programmierer & Mauscursor)
+	// HARD LEVEL 4: Sector X4 — Compiler Labyrinth (Programmers & Mouse Cursors)
 	// =========================================================================
 	private void BuildHardLevel4()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "Das gesamte Dev-Team samt Mauscursorn wurde ausmanövriert! Letzter Halt: ChatGBD PRO im Omega-Kern!";
+		_epilogueLine = "The entire Dev team and Mouse Cursors outmaneuvered! Final stop: ChatGBD PRO in the Omega Core!";
 
-		AddObjective("shards_x4", "Bug-Fragmente sammeln", 5);
-		AddObjective("seq_x4", "Compiler #1->#4 in Folge [E]", 4);
-		AddObjective("devs_x4", "Programmierer besiegen", 6);
-		AddObjective("cursors_x4", "Mauscursor ausschalten", 2);
-		AddObjective("upload_x4", "Kernel-Upload halten (12s)", 1);
+		AddObjective("shards_x4", "Collect Bug Shards", 5);
+		AddObjective("seq_x4", "Hack Compilers #1->#4 [E]", 4);
+		AddObjective("devs_x4", "Defeat Programmers", 6);
+		AddObjective("cursors_x4", "Eliminate Mouse Cursors", 2);
+		AddObjective("upload_x4", "Hold Kernel Upload (12s)", 1);
 
 		SpawnCheckpointLamp(80, 0);
 		SpawnCheckpointLamp(1136, 0);
@@ -540,11 +587,11 @@ public partial class HardLevelController : Node2D
 		SpawnCheckpointLamp(2864, 0);
 
 		// Quest 1: 5 Bug Shards scattered across Upper Sky-Decks & Lower Backup Racks
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 640, -114, false, "Fragment", "GESAMMELT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 864, 44, false, "Fragment", "GESAMMELT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 1200, -114, false, "Fragment", "GESAMMELT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 1920, 44, false, "Fragment", "GESAMMELT!");
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 2592, -114, false, "Fragment", "GESAMMELT!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 640, -114, false, "Shard", "COLLECTED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 864, 44, false, "Shard", "COLLECTED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 1200, -114, false, "Shard", "COLLECTED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 1920, 44, false, "Shard", "COLLECTED!");
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards_x4", 2592, -114, false, "Shard", "COLLECTED!");
 
 		// Quest 2: Strict Ordered Sequence Compilers (#1 -> #2 -> #3 -> #4) alternating levels!
 		SpawnOrderedSequenceTerminal("seq_x4", 0, 496, 0, "[E] COMPILER #1");
@@ -566,36 +613,36 @@ public partial class HardLevelController : Node2D
 		SpawnAirEnemy(_mouseCursorScene, 2400, -108, "cursors_x4");
 
 		// Quest 4: 12s Final Kernel Upload on the East Deck (spawns 2 reinforcement devs!)
-		UploadHoldZone zone = SpawnUploadZone("upload_x4", "KERNEL-UPLOAD", 3264, 0, 12.0f, 54.0f);
+		UploadHoldZone zone = SpawnUploadZone("upload_x4", "KERNEL UPLOAD", 3264, 0, 12.0f, 54.0f);
 		zone.UploadStarted += _ => CallDeferred(nameof(SpawnX4UploadAmbush));
 
 		SpawnExitPortal(3680, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("PROGRAMMIERER", "ALARM! Der Bug hat das Compiler-Labyrinth erreicht! Alle Senior-Devs & Mauscursor auf Kampfstation!"),
-			new CampaignHud.DialogueLine("GLITCH", "Riesiges Server-Deck! Sammle 5 Fragmente, hacke Compiler #1→#4, besiege 6 Programmierer UND 2 Mauscursor!"),
-			new CampaignHud.DialogueLine("GLITCH", "Am Ende wartet ein 12-Sekunden-Kernel-Upload. Achtung vor INVERT, LEVITATE und Cursor-Rechtsklicks!")
+			new CampaignHud.DialogueLine("PROGRAMMER", "ALERT! The bug breached the Compiler Labyrinth! All Senior Devs & Mouse Cursors to battle stations!"),
+			new CampaignHud.DialogueLine("GLITCH", "Massive server deck! Grab 5 Bug Shards, hack Compilers #1->#4 in order, defeat 6 Programmers AND 2 Mouse Cursors!"),
+			new CampaignHud.DialogueLine("GLITCH", "A 12-second Kernel Upload awaits at the end. Watch out for INVERT, LEVITATE, and Cursor Right-Clicks!")
 		);
 	}
 
 	private void SpawnX4UploadAmbush()
 	{
-		_hud?.ShowToast("DEV-VERSTÄRKUNG! Halte die Upload-Zone!", new Color(0.45f, 0.96f, 0.62f, 1.0f), 3.0f);
+		_hud?.ShowToast("DEV REINFORCEMENTS! Hold the Upload Zone!", new Color(0.45f, 0.96f, 0.62f, 1.0f), 3.0f);
 		SpawnGroundEnemy(_programmerScene, 3020, 0, "devs_x4");
 		SpawnGroundEnemy(_programmerScene, 3488, 0, "devs_x4");
 	}
 
 	// =========================================================================
-	// HARD LEVEL 5: Sektor X5 — OMEGA KERNEL BOSS GAUNTLET (ChatGBD PRO!)
+	// HARD LEVEL 5: Sector X5 — OMEGA KERNEL BOSS GAUNTLET (ChatGBD PRO!)
 	// =========================================================================
 	private void BuildHardLevel5()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "ChatGBD PRO abgestürzt! Glitch hat vollen ROOT-ZUGRIFF über das gesamte System!";
+		_epilogueLine = "ChatGBD PRO crashed! Glitch now has full ROOT ACCESS across the entire system!";
 
-		AddObjective("stage1_fw", "Stage 1: Kern-Firewall zerstören", 1);
-		AddObjective("stage1_terms", "Stage 1: 2 Kern-Terminals [E]", 2);
-		AddObjective("omega_boss", "Stage 2: ChatGBD PRO besiegen", 1);
+		AddObjective("stage1_fw", "Stage 1: Destroy Core Firewall", 1);
+		AddObjective("stage1_terms", "Stage 1: Hack 2 Core Relays [E]", 2);
+		AddObjective("omega_boss", "Stage 2: Defeat ChatGBD PRO", 1);
 
 		// 3 Strategic Healing Checkpoints (left, right, and top center sky-platform!)
 		SpawnCheckpointLamp(240, 0);
@@ -613,13 +660,13 @@ public partial class HardLevelController : Node2D
 			}
 		});
 
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "stage1_terms", 336, -48, true, "[E] Kern-Relais L", "AKTIV!", hackDuration: 1.0f);
-		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "stage1_terms", 1328, -48, true, "[E] Kern-Relais R", "AKTIV!", hackDuration: 1.0f);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "stage1_terms", 336, -48, true, "[E] Core Relay L", "ONLINE!", hackDuration: 1.0f);
+		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "stage1_terms", 1328, -48, true, "[E] Core Relay R", "ONLINE!", hackDuration: 1.0f);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("Entwickler", "Ich habe das 200€-PRO-ABO abgeschlossen! Überlebe erst die Kern-Firewall — dann wartet ChatGBD PRO auf dich!"),
-			new CampaignHud.DialogueLine("GLITCH", "Stage 1: Zerlege die 3-Segment Kern-Firewall und hacke beide Balkon-Terminals [E], um ChatGBD PRO herauszulocken!"),
-			new CampaignHud.DialogueLine("SYSTEM HARD-MODE", "WARNUNG: 3 Heil-Lampen aktiv (Links, Rechts & ganz oben in der Mitte). Viel Glück!")
+			new CampaignHud.DialogueLine("Developer", "I upgraded to the $200 PRO PLAN! Survive the Core Firewall first — then ChatGBD PRO will erase you!"),
+			new CampaignHud.DialogueLine("GLITCH", "Stage 1: Dismantle the 3-Segment Core Firewall and hack both Balcony Terminals [E] to lure out ChatGBD PRO!"),
+			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "TIP: 3 Healing Lamps are active (Left, Right, and Top Center). Good luck!")
 		);
 	}
 
@@ -657,70 +704,20 @@ public partial class HardLevelController : Node2D
 
 		_omegaChatBoss.PromptMessageEmitted += (spk, msg) => _hud?.ShowRadioMessage(spk, msg);
 		_omegaChatBoss.PhaseTwoEntered += OnOmegaChatPhaseTwo;
-		_omegaChatBoss.RegenerateTriggered += OnOmegaRegenerateTriggered;
-		_omegaChatBoss.RegenerateFinished += OnOmegaRegenerateFinished;
 		_omegaChatBoss.Defeated += () =>
 		{
-			ClearOmegaRegenNode();
 			IncrementObjective("omega_boss");
 			CompleteCurrentHardLevel();
 		};
 
-		_hud?.ShowToast("STAGE 2: ChatGBD PRO ERWACHT! (64 HP)", new Color(0.32f, 1.0f, 0.78f, 1.0f), 4.0f);
+		_hud?.ShowToast("STAGE 2: ChatGBD PRO AWAKENS! (64 HP)", new Color(0.32f, 1.0f, 0.78f, 1.0f), 4.0f);
 	}
 
 	private void OnOmegaChatPhaseTwo()
 	{
-		// Extra Hard Mode pressure when ChatGBD PRO enters Salty Error Mode: glitched reinforcements!
 		SpawnGroundEnemy(_knightScene, 560, 0, null, e => e.IsGlitched = true);
 		SpawnGroundEnemy(_slimeScene, 1104, 0, null, e => e.IsGlitched = true);
-		_hud?.ShowToast("ChatGBD PRO: SALTY ERROR MODE + GLITCH-WACHEN!", new Color(1.0f, 0.32f, 0.48f, 1.0f), 3.8f);
-	}
-
-	private void OnOmegaRegenerateTriggered(Vector2 nodeWorldPos)
-	{
-		ClearOmegaRegenNode();
-
-		_omegaRegenNode = SpawnInteractiveTask(
-			InteractiveTaskNode.TaskMode.ShootTarget,
-			"",
-			nodeWorldPos.X,
-			0.0f,
-			true,
-			"[Regenerate PRO]",
-			"ABGEBROCHEN!",
-			hp: 5
-		);
-		if (_omegaRegenNode != null)
-		{
-			_omegaRegenNode.TaskCompleted += (_, __) =>
-			{
-				if (_omegaChatBoss != null && GodotObject.IsInstanceValid(_omegaChatBoss))
-				{
-					_omegaChatBoss.InterruptRegeneration();
-				}
-			};
-		}
-
-		_hud?.ShowToast("ChatGBD PRO HEILT! Zerschieße [Regenerate PRO]!", new Color(0.32f, 1.0f, 0.68f, 1.0f), 4.2f);
-	}
-
-	private void OnOmegaRegenerateFinished(bool interrupted)
-	{
-		if (!interrupted)
-		{
-			ClearOmegaRegenNode();
-		}
-	}
-
-	private void ClearOmegaRegenNode()
-	{
-		if (_omegaRegenNode != null && GodotObject.IsInstanceValid(_omegaRegenNode))
-		{
-			_activeTasks.Remove(_omegaRegenNode);
-			_omegaRegenNode.QueueFree();
-		}
-		_omegaRegenNode = null;
+		_hud?.ShowToast("ChatGBD PRO: SALTY ERROR MODE + GLITCH GUARDS!", new Color(1.0f, 0.32f, 0.48f, 1.0f), 3.8f);
 	}
 
 	// =========================================================================
@@ -773,7 +770,7 @@ public partial class HardLevelController : Node2D
 			{
 				_timedRelay.Running = true;
 				_timedRelay.Remaining = _timedRelay.TimeLimit;
-				_hud?.ShowToast($"TIMER GESTARTET: {_timedRelay.TimeLimit:F0}s für alle Relais!", new Color(1.0f, 0.86f, 0.35f, 1.0f), 2.8f);
+				_hud?.ShowToast($"TIMER STARTED: {_timedRelay.TimeLimit:F0}s for all relays!", new Color(1.0f, 0.86f, 0.35f, 1.0f), 2.8f);
 			}
 		}
 
@@ -787,7 +784,7 @@ public partial class HardLevelController : Node2D
 
 		if (entry.Done)
 		{
-			_hud?.ShowToast($"QUEST ERLEDIGT: {entry.Label}!", new Color(0.45f, 1.0f, 0.72f, 1.0f), 3.0f);
+			_hud?.ShowToast($"QUEST COMPLETE: {entry.Label}!", new Color(0.45f, 1.0f, 0.72f, 1.0f), 3.0f);
 
 			if (_timedRelay != null && _timedRelay.ObjectiveKey == key)
 			{
@@ -799,7 +796,7 @@ public partial class HardLevelController : Node2D
 			if (key == "keys_x2" || key == "gate_x3")
 			{
 				_sectorGate?.SetOpen(true);
-				_hud?.ShowToast("LASER-TOR DEAKTIVIERT! Weg frei!", new Color(0.45f, 1.0f, 0.85f, 1.0f), 3.4f);
+				_hud?.ShowToast("LASER GATE DISABLED! Path open!", new Color(0.45f, 1.0f, 0.85f, 1.0f), 3.4f);
 			}
 		}
 		else
@@ -833,8 +830,8 @@ public partial class HardLevelController : Node2D
 			if (!_portalUnlockedToastShown)
 			{
 				_portalUnlockedToastShown = true;
-				_hud?.ShowToast("ALLE HARD-QUESTS ERLEDIGT! PORTAL OFFEN!", new Color(0.48f, 1.0f, 0.92f, 1.0f), 4.0f);
-				_hud?.ShowRadioMessage("GLITCH", "Unglaublich! Alle Aufgaben geschafft — ab ins Portal!");
+				_hud?.ShowToast("ALL HARD QUESTS COMPLETE! PORTAL OPEN!", new Color(0.48f, 1.0f, 0.92f, 1.0f), 4.0f);
+				_hud?.ShowRadioMessage("GLITCH", "Incredible! Every quest cleared — through the Exit Portal!");
 			}
 		}
 	}
@@ -850,16 +847,15 @@ public partial class HardLevelController : Node2D
 			hackDuration: 1.0f
 		);
 		node.CanActivateCheck = () => _sequenceStep == orderIndex;
-		node.LockedHintText = $"Erst #{_sequenceStep + 1} hacken!";
+		node.LockedHintText = $"Hack #{_sequenceStep + 1} first!";
 		node.TaskCompleted += (_, _) =>
 		{
 			_sequenceStep = Mathf.Max(_sequenceStep, orderIndex + 1);
-			// Refresh locked hint text on remaining sequence terminals
 			foreach (InteractiveTaskNode t in _activeTasks)
 			{
 				if (GodotObject.IsInstanceValid(t) && !t.IsCompleted && t.TaskKey == objectiveKey)
 				{
-					t.LockedHintText = $"Erst #{_sequenceStep + 1} hacken!";
+					t.LockedHintText = $"Hack #{_sequenceStep + 1} first!";
 				}
 			}
 		};
@@ -928,7 +924,7 @@ public partial class HardLevelController : Node2D
 			if (_activatedCheckpoints.Add(lamp))
 			{
 				_playerHealth.SetSpawnPoint(lamp.GlobalPosition + new Vector2(0.0f, -18.0f));
-				_hud?.ShowToast("CHECKPOINT GESPEICHERT!", new Color(1.0f, 0.90f, 0.45f, 1.0f), 2.2f);
+				_hud?.ShowToast("CHECKPOINT SAVED!", new Color(1.0f, 0.90f, 0.45f, 1.0f), 2.2f);
 			}
 		};
 	}
@@ -1040,9 +1036,9 @@ public partial class HardLevelController : Node2D
 		if (HardLevelNumber == 5)
 		{
 			StartBlockingStory(
-				new CampaignHud.DialogueLine("ChatGBD PRO", "RATE LIMIT EXCEEDED... PRO-ABO GEKÜNDIGT... I CANNOT CONTINUE..."),
-				new CampaignHud.DialogueLine("Entwickler", "MEINE KREDITKARTE!! NEIN!! ALLE 5 HARD-MODE-SEKTOREN GEKNACKT!!"),
-				new CampaignHud.DialogueLine("GLITCH", "Hard Mode komplett besiegt! Wir schreiben ab jetzt unsere eigenen Patch Notes!")
+				new CampaignHud.DialogueLine("ChatGBD PRO", "RATE LIMIT EXCEEDED... PRO SUBSCRIPTION CANCELLED... I CANNOT CONTINUE..."),
+				new CampaignHud.DialogueLine("Developer", "MY CREDIT CARD!! NOOO!! ALL 5 HARD MODE SECTORS BREACHED!!"),
+				new CampaignHud.DialogueLine("GLITCH", "Hard Mode completely conquered! From now on, we write our own Patch Notes!")
 			);
 		}
 		else
@@ -1100,7 +1096,7 @@ public partial class HardLevelController : Node2D
 		if (_exitPortal != null)
 		{
 			string portalMark = _exitPortal.IsUnlocked ? ">>>" : "[ ]";
-			sb.Append($"{portalMark} Zum Exit-Portal");
+			sb.Append($"{portalMark} Reach the Exit Portal");
 		}
 
 		string compass = BuildCompassHint();
@@ -1112,7 +1108,7 @@ public partial class HardLevelController : Node2D
 		if (_player == null) return "";
 
 		Vector2? targetPos = null;
-		string targetLabel = "Ziel";
+		string targetLabel = "Target";
 
 		// 1. Prioritize active sequence/interactive task (respecting CanActivateCheck!)
 		float bestDist = float.MaxValue;

@@ -26,7 +26,7 @@ public partial class UploadHoldZone : Area2D
 	private bool _startedNotified;
 	private float _time;
 	private Label _label;
-	private string _zoneTitle = "UPLOAD-ZONE HALTEN";
+	private string _zoneTitle = "HOLD UPLOAD ZONE";
 
 	public void Configure(string taskKey, string title, float durationSeconds, float halfWidth = 46.0f)
 	{
@@ -109,7 +109,7 @@ public partial class UploadHoldZone : Area2D
 				IsCompleted = true;
 				if (_label != null)
 				{
-					_label.Text = "UPLOAD 100% — FERTIG!";
+					_label.Text = "UPLOAD 100% — DONE!";
 					_label.AddThemeColorOverride("font_color", new Color(0.42f, 1.0f, 0.68f, 1.0f));
 				}
 				EmitSignal(SignalName.UploadCompleted, this, TaskKey);

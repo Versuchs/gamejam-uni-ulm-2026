@@ -22,7 +22,7 @@ public partial class PlayerCombat : Node2D
 	[Export] public PackedScene MeleeAttackScene { get; set; }
 
 	[ExportGroup("Cooldowns & Fire Rate")]
-	[Export] public float RangedCooldown { get; set; } = 0.30f;
+	[Export] public float RangedCooldown { get; set; } = 0.34f;
 	[Export] public float MeleeCooldown { get; set; } = 0.35f;
 
 	[ExportGroup("Attack Tuning")]
@@ -76,6 +76,7 @@ public partial class PlayerCombat : Node2D
 		}
 
 		UpdateVisualFeedback(dt);
+		QueueRedraw();
 
 		if (!CombatEnabled)
 		{
@@ -207,6 +208,24 @@ public partial class PlayerCombat : Node2D
 		_mouthFlash.Modulate = Colors.White;
 		_mouthFlash.Visible = true;
 		_mouthFlashRemaining = MouthFlashDuration;
+	}
+
+	public override void _Draw()
+	{
+		// Clean mini shot-cooldown bar right above the player's head while recharging!
+		if (_cooldownRemaining <= 0.0f || !CombatEnabled)
+		{
+			return;
+		}
+
+		float total = Mathf.Max(0.01f, CurrentAttackMode == AttackMode.Ranged ? RangedCooldown : MeleeCooldown);
+		float readyRatio = 1.0f - Mathf.Clamp(_cooldownRemaining / total, 0.0f, 1.0f);
+		float barW = 14.0f;
+		float barH = 2.0f;
+		Vector2 origin = new Vector2(-barW * 0.5f, -13.0f);
+
+		DrawRect(new Rect2(origin, new Vector2(barW, barH)), new Color(0.08f, 0.06f, 0.14f, 0.85f), true);
+		DrawRect(new Rect2(origin, new Vector2(barW * readyRatio, barH)), new Color(0.76f, 0.42f, 1.0f, 0.95f), true);
 	}
 
 	private void TriggerCharacterFeedback(Vector2 direction)
