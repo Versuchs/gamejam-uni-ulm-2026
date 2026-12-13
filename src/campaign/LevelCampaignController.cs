@@ -218,13 +218,8 @@ public partial class LevelCampaignController : Node2D
 
 	private void OnBlockingDialogueFinished()
 	{
-		if (_levelCleared)
-		{
-			ShowLevelCompleteOverlay();
-			return;
-		}
-
-		SetPlayerControlsEnabled(true);
+		if (!_levelCleared)
+			SetPlayerControlsEnabled(true);
 	}
 
 	private void OnPlayerDied()
@@ -451,7 +446,6 @@ public partial class LevelCampaignController : Node2D
 	private void BuildLevel5()
 	{
 		ConfigurePlayerBounds(fallDeathY: 290.0f);
-		_epilogueLine = "ChatGBD hit its Free Token Limit! Glitch lives on — as an official Feature!";
 
 		AddObjective("chatgbd_boss", "Defeat ChatGBD", 1);
 
@@ -788,17 +782,9 @@ public partial class LevelCampaignController : Node2D
 		SetPlayerControlsEnabled(false);
 
 		if (LevelNumber == 5)
-		{
-			StartBlockingStory(
-				new CampaignHud.DialogueLine("ChatGBD", "I'm sorry, I cannot continue this conversation... [FREE TOKEN LIMIT REACHED]"),
-				new CampaignHud.DialogueLine("Developer", "NOOO!! My Pro subscription expired!! The bug is shipping in the release!!"),
-				new CampaignHud.DialogueLine("GLITCH", "Haha! 'It's not a bug, it's a feature!' The system belongs to us now!")
-			);
-		}
-		else
-		{
-			ShowLevelCompleteOverlay();
-		}
+			PlayMusicTrack("res://assets/audio/StartScreen.mp3");
+
+		ShowLevelCompleteOverlay();
 	}
 
 	private void ShowLevelCompleteOverlay()

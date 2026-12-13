@@ -76,7 +76,7 @@ public partial class Global : Node
         CurrentLevel = 1;
         UnlockedLevel = Mathf.Max(1, UnlockedLevel);
         SaveGame();
-        LoadLevel(1);
+        GetTree().ChangeSceneToFile(StoryIntro.ScenePath);
     }
 
     public void ContinueGame()

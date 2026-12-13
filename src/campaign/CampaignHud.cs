@@ -262,11 +262,7 @@ public partial class CampaignHud : CanvasLayer
 				  " - Glitch now controls all 5 Hard Mode sectors & ChatGBD PRO!\n\n" +
 				  $"{string.Join(" | ", timeLines)}\n" +
 				  $"Hard Mode Total Time: {total:F1} s"
-				: "Status: UPDATE V1.0.1 CANCELLED!\n" +
-				  "Features:\n" +
-				  " - Glitch has been promoted to an official FEATURE!\n" +
-				  "Bugfixes:\n" +
-				  " - ChatGBD, Firewall, Cursors & Devs outsmarted.\n\n" +
+				: "Cache Woods restored. Beacon online.\n\n" +
 				  $"{string.Join(" | ", timeLines)}\n" +
 				  $"Total Time: {total:F1} s";
 
@@ -289,7 +285,24 @@ public partial class CampaignHud : CanvasLayer
 			_completeNextBtn.Text = isHardMode ? $"Next -> Sector X{displayIdx + 1}" : $"Next -> Level {displayIdx + 1}";
 		}
 
-		_completeOverlay.Visible = true;
+		if (levelNumber == 5 && isFinalVictory)
+		{
+			var ending = GD.Load<PackedScene>("res://scenes/StoryEnding.tscn").Instantiate<StoryEnding>();
+			// The comic covers the paused arena. Its final panel stays behind the results.
+			SetProcessUnhandledInput(false);
+			ending.Finished += () =>
+			{
+				MoveChild(_completeOverlay, -1);
+				_completeOverlay.Show();
+				Input.MouseMode = Input.MouseModeEnum.Visible;
+				SetProcessUnhandledInput(true);
+			};
+			AddChild(ending);
+		}
+		else
+		{
+			_completeOverlay.Show();
+		}
 	}
 
 	private void HandleDialogueAdvanceInput()
