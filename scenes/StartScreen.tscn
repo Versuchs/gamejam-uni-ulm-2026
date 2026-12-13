@@ -15,9 +15,9 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_4vrcr")
 
-[node name="NightSkyBackground" parent="." instance=ExtResource("4_sky")]
+[node name="NightSkyBackground" parent="." unique_id=1703043909 instance=ExtResource("4_sky")]
 
-[node name="DimOverlay" type="ColorRect" parent="."]
+[node name="DimOverlay" type="ColorRect" parent="." unique_id=1023021516]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -33,34 +33,34 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -210.0
-offset_top = 18.0
+offset_top = 22.0
 offset_right = 210.0
-offset_bottom = 52.0
+offset_bottom = 56.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.86, 0.58, 1, 1)
 theme_override_colors/font_outline_color = Color(0.05, 0.03, 0.1, 1)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 40
 text = "BUGGED OUT"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="."]
+[node name="Subtitle" type="Label" parent="." unique_id=551632384]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -240.0
-offset_top = 50.0
+offset_top = 60.0
 offset_right = 240.0
-offset_bottom = 68.0
+offset_bottom = 78.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.62, 0.94, 1, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.04, 0.08, 1)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 8
-text = "IT'S NOT A BUG, IT'S A FEATURE"
+text = "IT'S A FEATURE, NOT A BUG"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1232122523]
@@ -90,13 +90,13 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Continue"
 
-[node name="HardMode" type="Button" parent="VBoxContainer"]
+[node name="HardMode" type="Button" parent="VBoxContainer" unique_id=933387779]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.72, 0.36, 1)
 theme_override_font_sizes/font_size = 11
 text = "Hard Mode (X1-X5)"
 
-[node name="LevelSelect" type="Button" parent="VBoxContainer"]
+[node name="LevelSelect" type="Button" parent="VBoxContainer" unique_id=398032393]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Level Select"
@@ -111,7 +111,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Quit"
 
-[node name="ControlsHint" type="Label" parent="."]
+[node name="ControlsHint" type="Label" parent="." unique_id=1691500439]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -136,7 +136,6 @@ horizontal_alignment = 1
 stream = ExtResource("3_a0vbq")
 volume_db = -12.636
 autoplay = true
-bus = &"Music"
 
 [connection signal="pressed" from="VBoxContainer/New Game" to="." method="_on_new_game_pressed"]
 [connection signal="pressed" from="VBoxContainer/Continue" to="." method="_on_continue_pressed"]

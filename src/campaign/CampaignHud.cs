@@ -54,6 +54,7 @@ public partial class CampaignHud : CanvasLayer
 
 	// Pause & Completion overlays
 	private ColorRect _pauseOverlay;
+	private SettingScreen _settingsOverlay;
 	private ColorRect _completeOverlay;
 	private Label _completeTitleLabel;
 	private Label _completeBodyLabel;
@@ -123,6 +124,12 @@ public partial class CampaignHud : CanvasLayer
 
 			if (key.Keycode == Key.Escape && !(_completeOverlay?.Visible ?? false))
 			{
+				if (_settingsOverlay != null && GodotObject.IsInstanceValid(_settingsOverlay))
+				{
+					_settingsOverlay.CloseOverlay();
+					GetViewport().SetInputAsHandled();
+					return;
+				}
 				TogglePause();
 				GetViewport().SetInputAsHandled();
 				return;
@@ -508,8 +515,8 @@ public partial class CampaignHud : CanvasLayer
 		panel.SetAnchorsPreset(Control.LayoutPreset.Center);
 		panel.OffsetLeft = -115.0f;
 		panel.OffsetRight = 115.0f;
-		panel.OffsetTop = -78.0f;
-		panel.OffsetBottom = 78.0f;
+		panel.OffsetTop = -94.0f;
+		panel.OffsetBottom = 94.0f;
 
 		var vbox = new VBoxContainer();
 		vbox.AddThemeConstantOverride("separation", 6);
@@ -521,6 +528,10 @@ public partial class CampaignHud : CanvasLayer
 		var resumeBtn = CreateMenuButton("Resume");
 		resumeBtn.Pressed += TogglePause;
 		vbox.AddChild(resumeBtn);
+
+		var settingsBtn = CreateMenuButton("Settings");
+		settingsBtn.Pressed += OpenSettingsOverlay;
+		vbox.AddChild(settingsBtn);
 
 		var restartBtn = CreateMenuButton("Restart Level");
 		restartBtn.Pressed += () =>
@@ -552,6 +563,38 @@ public partial class CampaignHud : CanvasLayer
 		panel.AddChild(vbox);
 		_pauseOverlay.AddChild(panel);
 		AddChild(_pauseOverlay);
+	}
+
+	private void OpenSettingsOverlay()
+	{
+		if (_settingsOverlay != null && GodotObject.IsInstanceValid(_settingsOverlay))
+		{
+			return;
+		}
+
+		PackedScene scene = GD.Load<PackedScene>("res://scenes/SettingScreen.tscn");
+		if (scene == null)
+		{
+			return;
+		}
+
+		_settingsOverlay = scene.Instantiate<SettingScreen>();
+		_settingsOverlay.IsOverlayMode = true;
+		_settingsOverlay.ProcessMode = ProcessModeEnum.Always;
+		_settingsOverlay.Closed += () =>
+		{
+			_settingsOverlay = null;
+			if (_pauseOverlay != null)
+			{
+				_pauseOverlay.Visible = true;
+			}
+		};
+
+		if (_pauseOverlay != null)
+		{
+			_pauseOverlay.Visible = false;
+		}
+		AddChild(_settingsOverlay);
 	}
 
 	private void BuildCompleteOverlay()
