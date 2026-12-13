@@ -1,5 +1,8 @@
 using Godot;
 
+/// <summary>
+/// Advancing flame barrier projectile that travels along the ground or overhead and damages the player.
+/// </summary>
 public partial class FlameWallWave : CharacterBody2D
 {
 	[Export] public float Speed { get; set; } = 128.0f;
@@ -16,6 +19,14 @@ public partial class FlameWallWave : CharacterBody2D
 	private Sprite2D _sprite;
 	private Area2D _hitbox;
 
+	/// <summary>
+	/// Configures the wave's travel direction, speed, damage, maximum distance, and barrier height mode.
+	/// </summary>
+	/// <param name="directionX">Horizontal sign determining travel direction.</param>
+	/// <param name="speed">Horizontal movement speed in pixels per second.</param>
+	/// <param name="damage">Damage dealt on contact with the player.</param>
+	/// <param name="maxDistance">Maximum horizontal distance in pixels before despawning.</param>
+	/// <param name="isHighBarrier">True to glide overhead without gravity as a walk-under barrier.</param>
 	public void Initialize(float directionX, float speed, int damage, float maxDistance, bool isHighBarrier = false)
 	{
 		_direction = directionX >= 0.0f ? 1.0f : -1.0f;
@@ -25,6 +36,9 @@ public partial class FlameWallWave : CharacterBody2D
 		IsHighBarrier = isHighBarrier;
 	}
 
+	/// <summary>
+	/// Registers collision exceptions, configures sprite appearance, and connects hitbox signals.
+	/// </summary>
 	public override void _Ready()
 	{
 		_gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
@@ -64,6 +78,10 @@ public partial class FlameWallWave : CharacterBody2D
 		}
 	}
 
+	/// <summary>
+	/// Moves the flame wave, checks overlapping player contact, and despawns on terrain impact or expiry.
+	/// </summary>
+	/// <param name="delta">Elapsed physics step time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -120,6 +138,10 @@ public partial class FlameWallWave : CharacterBody2D
 		}
 	}
 
+	/// <summary>
+	/// Updates flame flicker modulation and end-of-range fade-out each frame.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		if (_sprite != null)
@@ -141,6 +163,9 @@ public partial class FlameWallWave : CharacterBody2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Draws the blinking pixel-art ember trail beneath the wave.
+	/// </summary>
 	public override void _Draw()
 	{
 		// Blinking pixel-art ground ember trail beneath sliding flame wave!
@@ -152,11 +177,19 @@ public partial class FlameWallWave : CharacterBody2D
 		DrawRect(new Rect2(-_direction * 10.0f, -4.0f, 2.0f, 2.0f), emberCol, true);
 	}
 
+	/// <summary>
+	/// Handles physics bodies entering the flame wave hitbox.
+	/// </summary>
+	/// <param name="body">Physics body that entered the hitbox.</param>
 	private void OnHitboxBodyEntered(Node2D body)
 	{
 		TryDamagePlayer(body);
 	}
 
+	/// <summary>
+	/// Applies flame wave damage if the contacted body contains a player health component.
+	/// </summary>
+	/// <param name="body">Body to inspect for player health.</param>
 	private void TryDamagePlayer(Node2D body)
 	{
 		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");

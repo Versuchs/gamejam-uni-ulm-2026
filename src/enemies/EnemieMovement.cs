@@ -1,6 +1,9 @@
 
 using Godot;
 
+/// <summary>
+/// Simple patrolling enemy controller that turns around at ledges and walls.
+/// </summary>
 public partial class EnemieMovement : CharacterBody2D
 {
     private CharacterBody2D playerNode;
@@ -17,6 +20,9 @@ public partial class EnemieMovement : CharacterBody2D
     private RayCast2D leftRay;
     private RayCast2D leftWallRay;
 
+    /// <summary>
+    /// Caches player, sprite, and raycast references and initializes patrol facing.
+    /// </summary>
     public override void _Ready()
     {
         playerNode = GetParent().GetNode<CharacterBody2D>("Player");
@@ -37,6 +43,10 @@ public partial class EnemieMovement : CharacterBody2D
         sprite.FlipH = dir != 1;
     }
 
+    /// <summary>
+    /// Updates patrol movement, gravity, and edge or wall turnaround detection.
+    /// </summary>
+    /// <param name="delta">Elapsed physics step time in seconds.</param>
     public override void _PhysicsProcess(double delta)
     {
         if (dir == 1 && (!rightRay.IsColliding() ||
@@ -68,6 +78,10 @@ public partial class EnemieMovement : CharacterBody2D
         MoveAndSlide();
     }
 
+    /// <summary>
+    /// Waits briefly before resuming patrol in the reversed direction.
+    /// </summary>
+    /// <param name="desiredDir">Target horizontal direction (-1 or 1) after the pause.</param>
     private async void WaitDirChange(int desiredDir)
     {
         await ToSignal(
@@ -78,6 +92,10 @@ public partial class EnemieMovement : CharacterBody2D
         dir = desiredDir;
     }
 
+    /// <summary>
+    /// Reloads the current scene when the player enters the enemy's contact area.
+    /// </summary>
+    /// <param name="body">Physics body that entered the contact area.</param>
     private void OnArea2DBodyEntered(Node2D body)
     {
         if (body == playerNode)

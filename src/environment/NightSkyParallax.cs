@@ -1,5 +1,6 @@
 using Godot;
 
+/// <summary>Drives multi-layer shader-based night sky parallax scrolling synchronized to the active camera.</summary>
 public partial class NightSkyParallax : CanvasLayer
 {
 	[ExportGroup("Parallax Intensity")]
@@ -17,6 +18,7 @@ public partial class NightSkyParallax : CanvasLayer
 	private bool _hasOrigin;
 	private float _time;
 
+	/// <summary>Caches shader materials for each parallax background layer.</summary>
 	public override void _Ready()
 	{
 		_skyMat = GetLayerMaterial("SkyLayer");
@@ -26,6 +28,8 @@ public partial class NightSkyParallax : CanvasLayer
 		_motesMat = GetLayerMaterial("MotesLayer");
 	}
 
+	/// <summary>Updates scroll offsets and viewport sizes for all night sky shader layers.</summary>
+	/// <param name="delta">The elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		_time += (float)delta * AmbientDriftSpeed;
@@ -81,12 +85,19 @@ public partial class NightSkyParallax : CanvasLayer
 		));
 	}
 
+	/// <summary>Retrieves the <see cref="ShaderMaterial"/> assigned to a named layer control.</summary>
+	/// <param name="nodeName">The child node path of the layer's <see cref="ColorRect"/>.</param>
+	/// <returns>The layer's <see cref="ShaderMaterial"/>, or null if unavailable.</returns>
 	private ShaderMaterial GetLayerMaterial(string nodeName)
 	{
 		ColorRect rect = GetNodeOrNull<ColorRect>(nodeName);
 		return rect?.Material as ShaderMaterial;
 	}
 
+	/// <summary>Passes the current viewport dimensions and scroll offset to a layer shader.</summary>
+	/// <param name="mat">The shader material to update.</param>
+	/// <param name="vpSize">The current viewport size in pixels.</param>
+	/// <param name="scrollOffset">The normalized parallax scroll offset.</param>
 	private static void UpdateLayer(ShaderMaterial mat, Vector2 vpSize, Vector2 scrollOffset)
 	{
 		if (mat == null)

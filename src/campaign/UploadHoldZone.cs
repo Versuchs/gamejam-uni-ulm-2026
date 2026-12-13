@@ -7,9 +7,18 @@ using Godot;
 /// </summary>
 public partial class UploadHoldZone : Area2D
 {
+	/// <summary>
+	/// Emitted the first time the living player starts uploading inside this zone.
+	/// </summary>
+	/// <param name="zone">The upload hold zone that started.</param>
 	[Signal]
 	public delegate void UploadStartedEventHandler(UploadHoldZone zone);
 
+	/// <summary>
+	/// Emitted when upload progress reaches 100 percent.
+	/// </summary>
+	/// <param name="zone">The upload hold zone that completed.</param>
+	/// <param name="taskKey">Objective key associated with this upload zone.</param>
 	[Signal]
 	public delegate void UploadCompletedEventHandler(UploadHoldZone zone, string taskKey);
 
@@ -28,6 +37,13 @@ public partial class UploadHoldZone : Area2D
 	private Label _label;
 	private string _zoneTitle = "HOLD UPLOAD ZONE";
 
+	/// <summary>
+	/// Configures the objective key, display title, hold duration, and zone half-width.
+	/// </summary>
+	/// <param name="taskKey">Objective key associated with this upload zone.</param>
+	/// <param name="title">Display title shown above the zone.</param>
+	/// <param name="durationSeconds">Total seconds required inside the zone to finish uploading.</param>
+	/// <param name="halfWidth">Half-width of the upload zone in pixels.</param>
 	public void Configure(string taskKey, string title, float durationSeconds, float halfWidth = 46.0f)
 	{
 		TaskKey = taskKey;
@@ -36,6 +52,9 @@ public partial class UploadHoldZone : Area2D
 		ZoneHalfWidth = Mathf.Max(26.0f, halfWidth);
 	}
 
+	/// <summary>
+	/// Initializes the upload zone collision shape, progress label, and overlap callbacks.
+	/// </summary>
 	public override void _Ready()
 	{
 		ZIndex = 2;
@@ -72,6 +91,10 @@ public partial class UploadHoldZone : Area2D
 		BodyExited += OnBodyExited;
 	}
 
+	/// <summary>
+	/// Advances or decays upload progress based on whether a living player occupies the zone.
+	/// </summary>
+	/// <param name="delta">Elapsed physics frame time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -135,6 +158,10 @@ public partial class UploadHoldZone : Area2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Marks the player as inside the upload zone upon entering.
+	/// </summary>
+	/// <param name="body">Physics body that entered the zone.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		if (body != null && body.IsInGroup("player"))
@@ -143,6 +170,10 @@ public partial class UploadHoldZone : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Marks the player as outside the upload zone upon leaving.
+	/// </summary>
+	/// <param name="body">Physics body that exited the zone.</param>
 	private void OnBodyExited(Node2D body)
 	{
 		if (body != null && body.IsInGroup("player"))
@@ -151,6 +182,9 @@ public partial class UploadHoldZone : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Draws the floor beacon, holographic upload column, posts, and progress bar.
+	/// </summary>
 	public override void _Draw()
 	{
 		Color accent = IsCompleted

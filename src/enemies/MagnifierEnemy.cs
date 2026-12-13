@@ -1,11 +1,17 @@
 using Godot;
 using System.Collections.Generic;
 
+/// <summary>
+/// Hovering magnifying-glass enemy that scans for the player and fires escalating prism beams and focal burns.
+/// </summary>
 [Tool]
 public partial class MagnifierEnemy : EnemyBase
 {
 	public override EnemyType EnemyKind => EnemyType.Magnifier;
 
+	/// <summary>
+	/// Defines the prism and focal-burn attack patterns used by the Magnifier enemy.
+	/// </summary>
 	private enum AttackPattern
 	{
 		SingleAimed = 0,
@@ -15,6 +21,9 @@ public partial class MagnifierEnemy : EnemyBase
 		MagnifyingBurn = 4
 	}
 
+	/// <summary>
+	/// Defines the combat state machine stages of the Magnifier enemy.
+	/// </summary>
 	private enum MagnifierState
 	{
 		Scan,
@@ -84,6 +93,10 @@ public partial class MagnifierEnemy : EnemyBase
 		new Color(0.76f, 0.42f, 1.0f, 1.0f)  // cosmic violet
 	};
 
+	/// <summary>
+	/// Sets the patrol home position and moves the Magnifier directly to it.
+	/// </summary>
+	/// <param name="worldPos">The world-space anchor position for patrol and leash bounds.</param>
 	public void SetHomePosition(Vector2 worldPos)
 	{
 		_homePos = worldPos;
@@ -91,6 +104,9 @@ public partial class MagnifierEnemy : EnemyBase
 		GlobalPosition = worldPos;
 	}
 
+	/// <summary>
+	/// Initializes patrol anchors, phase labels, floating popup label, and defeat audio cleanup.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		Defeated += () => _chargeSound?.Stop();
@@ -122,6 +138,11 @@ public partial class MagnifierEnemy : EnemyBase
 		AddChild(_statusPopupLabel);
 	}
 
+	/// <summary>
+	/// Applies damage with a double-damage critical bonus when struck during charge or lock states.
+	/// </summary>
+	/// <param name="amount">The incoming damage amount.</param>
+	/// <param name="hitDirection">The incoming hit direction vector.</param>
 	public override void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
@@ -146,6 +167,12 @@ public partial class MagnifierEnemy : EnemyBase
 		base.TakeDamage(finalDamage, hitDirection);
 	}
 
+	/// <summary>
+	/// Displays a floating status popup message above the Magnifier.
+	/// </summary>
+	/// <param name="text">The popup message text.</param>
+	/// <param name="color">The font color of the message.</param>
+	/// <param name="duration">How long the popup stays visible in seconds.</param>
 	private void ShowPopup(string text, Color color, float duration)
 	{
 		_critPopupText = text;
@@ -161,6 +188,9 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Spawns a cyan glass-shatter burst effect when a lens critical hit lands.
+	/// </summary>
 	private void SpawnLensCritBurst()
 	{
 		if (HitEffectScene == null || !IsInsideTree())
@@ -181,6 +211,10 @@ public partial class MagnifierEnemy : EnemyBase
 		fx.GlobalPosition = GlobalPosition + SpriteOffset;
 	}
 
+	/// <summary>
+	/// Returns the base tint color reflecting normal, overcharged, or chaos mode phases.
+	/// </summary>
+	/// <returns>The default sprite modulation color.</returns>
 	protected override Color GetDefaultModulate()
 	{
 		if (IsChaosMode)
@@ -194,6 +228,10 @@ public partial class MagnifierEnemy : EnemyBase
 		return Colors.White;
 	}
 
+	/// <summary>
+	/// Updates hover movement, scanning, targeting, beam firing, and burst transitions.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		_time += dt;
@@ -377,6 +415,11 @@ public partial class MagnifierEnemy : EnemyBase
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Moves the Magnifier smoothly between its sector patrol and combat standoff altitude.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
+	/// <param name="player">The active player node, or null if unavailable.</param>
 	private void UpdateHoverMovement(float dt, Node2D player)
 	{
 		// Hold steady while locking or firing so the player can read and shoot the Magnifier cleanly
@@ -418,6 +461,12 @@ public partial class MagnifierEnemy : EnemyBase
 		GlobalPosition = GlobalPosition.MoveToward(targetPos, moveSpeed * dt);
 	}
 
+	/// <summary>
+	/// Chooses a weighted attack pattern for the current health phase and begins charging it.
+	/// </summary>
+	/// <param name="player">The active player node to target.</param>
+	/// <param name="lensPos">World position of the Magnifier lens.</param>
+	/// <param name="distToPlayer">Distance from the lens to the player in pixels.</param>
 	private void BeginRandomAttack(Node2D player, Vector2 lensPos, float distToPlayer)
 	{
 		// Build weighted attack pool that gets crazier as HP drops!
@@ -513,6 +562,10 @@ public partial class MagnifierEnemy : EnemyBase
 		BeginCharge(_stateDuration);
 	}
 
+	/// <summary>
+	/// Transitions into the charging state for the specified duration and starts the charge sound.
+	/// </summary>
+	/// <param name="duration">Charge duration in seconds.</param>
 	private void BeginCharge(float duration)
 	{
 		_state = MagnifierState.Charge;
@@ -521,6 +574,11 @@ public partial class MagnifierEnemy : EnemyBase
 		_chargeSound = Sfx.BeamCharge.Play(this);
 	}
 
+	/// <summary>
+	/// Enters the brief recovery window between consecutive shots in a multi-burst attack.
+	/// </summary>
+	/// <param name="player">The active player node.</param>
+	/// <param name="lensPos">World position of the Magnifier lens.</param>
 	private void EnterBetweenBurst(Node2D player, Vector2 lensPos)
 	{
 		_activeBeamDirs.Clear();
@@ -534,6 +592,12 @@ public partial class MagnifierEnemy : EnemyBase
 		_stateTimer = _stateDuration;
 	}
 
+	/// <summary>
+	/// Tracks the player or sweeps the beam angle while charging the active attack pattern.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
+	/// <param name="player">The active player node, or null if unavailable.</param>
+	/// <param name="lensPos">World position of the Magnifier lens.</param>
 	private void UpdateChargeAim(float dt, Node2D player, Vector2 lensPos)
 	{
 		if (player != null && (_pattern == AttackPattern.SingleAimed || _pattern == AttackPattern.PrismFan || _pattern == AttackPattern.SpamBarrage))
@@ -557,6 +621,11 @@ public partial class MagnifierEnemy : EnemyBase
 		RebuildBeamDirections();
 	}
 
+	/// <summary>
+	/// Raycasts downward near a reference point to snap the focal burn onto solid terrain.
+	/// </summary>
+	/// <param name="refPos">Reference world position above or near the target floor.</param>
+	/// <returns>The vertical world coordinate of the detected floor surface.</returns>
 	private float ResolveFloorY(Vector2 refPos)
 	{
 		PhysicsDirectSpaceState2D space = GetWorld2D()?.DirectSpaceState;
@@ -593,6 +662,10 @@ public partial class MagnifierEnemy : EnemyBase
 		return refPos.Y + 14.0f;
 	}
 
+	/// <summary>
+	/// Checks whether the player is inside the active focal burn pillar and applies damage on hit.
+	/// </summary>
+	/// <param name="player">The active player node to test.</param>
 	private void CheckFocalBurnHit(Node2D player)
 	{
 		Vector2 p = player.GlobalPosition;
@@ -609,6 +682,9 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Recomputes the list of active beam direction vectors for the current attack pattern and phase.
+	/// </summary>
 	private void RebuildBeamDirections()
 	{
 		_activeBeamDirs.Clear();
@@ -650,6 +726,10 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Updates the floating status popup drift and fade animation.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	protected override void OnEnemyProcess(float dt)
 	{
 		if (_critPopupTimer > 0.0f)
@@ -669,6 +749,9 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Updates phase indicator label text, chaos-mode jitter, and default sprite tinting.
+	/// </summary>
 	private void UpdatePhaseVisuals()
 	{
 		if (_phaseLabel != null)
@@ -705,6 +788,14 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Tests whether a fired prism beam intersects the player and deals damage if hit.
+	/// </summary>
+	/// <param name="player">The active player node.</param>
+	/// <param name="lensPos">World origin of the beam.</param>
+	/// <param name="beamDir">Normalized direction vector of the beam.</param>
+	/// <param name="damage">Damage dealt on hit.</param>
+	/// <returns>True if the beam struck the player; otherwise, false.</returns>
 	private bool CheckBeamHit(Node2D player, Vector2 lensPos, Vector2 beamDir, int damage)
 	{
 		Vector2 segStart = lensPos;
@@ -726,6 +817,13 @@ public partial class MagnifierEnemy : EnemyBase
 		return false;
 	}
 
+	/// <summary>
+	/// Computes the shortest distance from a point to a 2D line segment.
+	/// </summary>
+	/// <param name="p">The point to measure from.</param>
+	/// <param name="a">The start point of the segment.</param>
+	/// <param name="b">The end point of the segment.</param>
+	/// <returns>The shortest Euclidean distance in pixels.</returns>
 	private static float DistancePointToSegment(Vector2 p, Vector2 a, Vector2 b)
 	{
 		Vector2 ab = b - a;
@@ -738,6 +836,9 @@ public partial class MagnifierEnemy : EnemyBase
 		return p.DistanceTo(a + ab * t);
 	}
 
+	/// <summary>
+	/// Draws chaos auras, scan cones, lock-on reticles, charge telegraphs, and active prism beams.
+	/// </summary>
 	public override void _Draw()
 	{
 		if (Engine.IsEditorHint())
@@ -825,6 +926,12 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Draws the converging lens rays and ground target ring for the focal burn attack.
+	/// </summary>
+	/// <param name="lens">Local position of the Magnifier lens.</param>
+	/// <param name="chargeRatio">Normalized charge progress from 0 to 1.</param>
+	/// <param name="locked">Whether the attack is in its locked telegraph phase.</param>
 	private void DrawFocalBurnTelegraph(Vector2 lens, float chargeRatio, bool locked)
 	{
 		Vector2 spot = ToLocal(_burnSpotWorld);
@@ -845,6 +952,11 @@ public partial class MagnifierEnemy : EnemyBase
 		PixelArtDraw.PixelCircle(this, spot, 2.0f + chargeRatio * 3.0f, Colors.White, 2.0f);
 	}
 
+	/// <summary>
+	/// Draws the active vertical pixel-art fire pillar and focusing beam for the focal burn attack.
+	/// </summary>
+	/// <param name="lens">Local position of the Magnifier lens.</param>
+	/// <param name="fade">Remaining alpha factor from 0 to 1.</param>
 	private void DrawFocalBurnPillar(Vector2 lens, float fade)
 	{
 		Vector2 spot = PixelArtDraw.Snap(ToLocal(_burnSpotWorld), 2.0f);
@@ -857,6 +969,12 @@ public partial class MagnifierEnemy : EnemyBase
 		PixelArtDraw.PixelCircle(this, spot, 12.0f, new Color(1.0f, 0.85f, 0.40f, 0.88f * fade), 2.0f);
 	}
 
+	/// <summary>
+	/// Draws overhead moonlight gathering rays and the growing energy orb inside the lens.
+	/// </summary>
+	/// <param name="lens">Local position of the Magnifier lens.</param>
+	/// <param name="chargeRatio">Normalized charge progress from 0 to 1.</param>
+	/// <param name="heavy">Whether to render heavier gathering rays and a contracting ring.</param>
 	private void DrawMoonGatherEffect(Vector2 lens, float chargeRatio, bool heavy)
 	{
 		int rayHalf = heavy ? 3 : 2;
@@ -881,6 +999,13 @@ public partial class MagnifierEnemy : EnemyBase
 		PixelArtDraw.PixelCircle(this, lens, Mathf.Max(2.0f, orbRadius * 0.45f), Colors.White, 2.0f);
 	}
 
+	/// <summary>
+	/// Draws a telegraph sightline along a pending beam trajectory.
+	/// </summary>
+	/// <param name="lens">Local origin of the sightline.</param>
+	/// <param name="dir">Normalized direction vector of the beam.</param>
+	/// <param name="locked">Whether the beam trajectory is locked in.</param>
+	/// <param name="index">Index of the beam used to select prism spectrum colors.</param>
 	private void DrawSightline(Vector2 lens, Vector2 dir, bool locked, int index)
 	{
 		Color sightCol;
@@ -903,6 +1028,14 @@ public partial class MagnifierEnemy : EnemyBase
 		PixelArtDraw.PixelLine(this, lens, lens + dir * BeamLength, sightCol, 2.0f, dashEvery: locked ? 0 : 2);
 	}
 
+	/// <summary>
+	/// Draws a layered pixel-art prism laser beam extending from the lens.
+	/// </summary>
+	/// <param name="lens">Local origin of the beam.</param>
+	/// <param name="dir">Normalized direction vector of the beam.</param>
+	/// <param name="fade">Remaining alpha factor from 0 to 1.</param>
+	/// <param name="halfWidth">Configured half-width of the beam.</param>
+	/// <param name="outerColor">Outer glow color for the beam edges.</param>
 	private void DrawPrismBeam(Vector2 lens, Vector2 dir, float fade, float halfWidth, Color outerColor)
 	{
 		Vector2 beamEnd = lens + dir * BeamLength;
@@ -916,6 +1049,12 @@ public partial class MagnifierEnemy : EnemyBase
 		PixelArtDraw.PixelLine(this, lens, beamEnd, new Color(1.0f, 1.0f, 1.0f, fade), 2.0f);
 	}
 
+	/// <summary>
+	/// Draws the circular flare burst at the lens while firing beams.
+	/// </summary>
+	/// <param name="lens">Local position of the Magnifier lens.</param>
+	/// <param name="fade">Remaining alpha factor from 0 to 1.</param>
+	/// <param name="radius">Outer radius of the lens burst in pixels.</param>
 	private void DrawLensBurst(Vector2 lens, float fade, float radius)
 	{
 		PixelArtDraw.PixelCircle(this, lens, radius, new Color(0.75f, 0.95f, 1.0f, 0.82f * fade), 2.0f);

@@ -1,7 +1,16 @@
 using Godot;
 
+/// <summary>
+/// Ranged projectile that travels in a straight line and damages the first valid target hit.
+/// </summary>
 public partial class Projectile : Area2D
 {
+	/// <summary>
+	/// Emitted when the projectile impacts a target or obstacle.
+	/// </summary>
+	/// <param name="target">Node struck by the projectile.</param>
+	/// <param name="hitPosition">World position of the impact.</param>
+	/// <param name="hitDirection">Normalized travel direction of the projectile.</param>
 	[Signal]
 	public delegate void ProjectileHitEventHandler(Node target, Vector2 hitPosition, Vector2 hitDirection);
 
@@ -19,6 +28,14 @@ public partial class Projectile : Area2D
 
 	public Vector2 Direction => _direction;
 
+	/// <summary>
+	/// Configures the projectile's direction, shooter, speed, damage, and maximum travel range.
+	/// </summary>
+	/// <param name="direction">Travel direction vector.</param>
+	/// <param name="shooter">Node that fired the projectile.</param>
+	/// <param name="speed">Movement speed in pixels per second.</param>
+	/// <param name="damage">Damage dealt on impact.</param>
+	/// <param name="maxRange">Maximum travel distance in pixels before dissipating.</param>
 	public void Initialize(Vector2 direction, Node shooter, float speed, int damage, float maxRange = 160.0f)
 	{
 		_direction = direction != Vector2.Zero ? direction.Normalized() : Vector2.Right;
@@ -29,12 +46,19 @@ public partial class Projectile : Area2D
 		Rotation = _direction.Angle();
 	}
 
+	/// <summary>
+	/// Connects body and area collision signals when the projectile enters the scene tree.
+	/// </summary>
 	public override void _Ready()
 	{
 		BodyEntered += OnBodyEntered;
 		AreaEntered += OnAreaEntered;
 	}
 
+	/// <summary>
+	/// Advances projectile motion, handles end-of-range fade, and dissipates when expired.
+	/// </summary>
+	/// <param name="delta">Elapsed physics step time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		if (_hasHit)
@@ -78,6 +102,10 @@ public partial class Projectile : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Handles collisions with physics bodies, ignoring the shooter and self.
+	/// </summary>
+	/// <param name="body">Physics body entered by the projectile.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		if (_hasHit || IsShooterOrSelf(body))
@@ -88,6 +116,10 @@ public partial class Projectile : Area2D
 		HandleImpact(body);
 	}
 
+	/// <summary>
+	/// Handles collisions with damageable areas while ignoring other attacks and the shooter.
+	/// </summary>
+	/// <param name="area">Area entered by the projectile.</param>
 	private void OnAreaEntered(Area2D area)
 	{
 		if (_hasHit || IsShooterOrSelf(area) || area is Projectile || area is MeleeAttack)
@@ -103,6 +135,11 @@ public partial class Projectile : Area2D
 		HandleImpact(area);
 	}
 
+	/// <summary>
+	/// Determines whether a node is null, this projectile, or belongs to the shooter hierarchy.
+	/// </summary>
+	/// <param name="node">Node to check against the shooter and self.</param>
+	/// <returns>True if the node should be ignored; otherwise, false.</returns>
 	private bool IsShooterOrSelf(Node node)
 	{
 		if (node == null || node == this)
@@ -118,6 +155,9 @@ public partial class Projectile : Area2D
 		return node == _shooter || _shooter.IsAncestorOf(node);
 	}
 
+	/// <summary>
+	/// Spawns a smaller dissipation effect and removes the projectile without dealing damage.
+	/// </summary>
 	private void Dissipate()
 	{
 		if (_hasHit)
@@ -130,6 +170,10 @@ public partial class Projectile : Area2D
 		QueueFree();
 	}
 
+	/// <summary>
+	/// Applies damage to the impacted target, spawns a hit effect, emits the hit signal, and frees the projectile.
+	/// </summary>
+	/// <param name="target">Node struck by the projectile.</param>
 	private void HandleImpact(Node target)
 	{
 		_hasHit = true;
@@ -139,6 +183,10 @@ public partial class Projectile : Area2D
 		QueueFree();
 	}
 
+	/// <summary>
+	/// Instantiates a hit effect at the projectile's current world position.
+	/// </summary>
+	/// <param name="scaleMultiplier">Scale multiplier passed to the spawned hit effect.</param>
 	private void SpawnHitEffect(float scaleMultiplier = 1.0f)
 	{
 		if (HitEffectScene == null)

@@ -1,11 +1,17 @@
 using Godot;
 using System.Collections.Generic;
 
+/// <summary>
+/// Flying desktop cursor enemy that traces geometric selection zones and deletes players caught inside.
+/// </summary>
 [Tool]
 public partial class MouseCursorEnemy : EnemyBase
 {
 	public override EnemyType EnemyKind => EnemyType.MouseCursor;
 
+	/// <summary>
+	/// Defines the geometric selection zone shapes traced by the cursor enemy.
+	/// </summary>
 	private enum SelectionShape
 	{
 		Rectangle = 0,
@@ -14,6 +20,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		Diamond = 3
 	}
 
+	/// <summary>
+	/// Tracks the lifecycle phase of an active selection zone.
+	/// </summary>
 	private enum ZonePhase
 	{
 		Drawing,
@@ -21,6 +30,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		ExecuteDelete
 	}
 
+	/// <summary>
+	/// Represents the context-menu attack commands available to the cursor enemy.
+	/// </summary>
 	private enum CursorCommand
 	{
 		Delete = 0,
@@ -28,6 +40,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		RageChain = 2
 	}
 
+	/// <summary>
+	/// Holds runtime geometry, timing, and state data for a single active selection zone.
+	/// </summary>
 	private sealed class ActiveSelectionZone
 	{
 		public SelectionShape Shape;
@@ -84,6 +99,9 @@ public partial class MouseCursorEnemy : EnemyBase
 	private Label _rageLabel;
 	private Font _uiFont;
 
+	/// <summary>
+	/// Disables player body collisions, loads UI assets, and initializes the attack timer.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		ReceivesKnockback = false;
@@ -105,11 +123,19 @@ public partial class MouseCursorEnemy : EnemyBase
 		_spawnTimer = 0.45f;
 	}
 
+	/// <summary>
+	/// Returns the cursor's default sprite tint, shifting pinkish-red when enraged.
+	/// </summary>
+	/// <returns>The default sprite modulation color.</returns>
 	protected override Color GetDefaultModulate()
 	{
 		return IsEnraged ? new Color(1.38f, 0.68f, 0.78f, 1.0f) : Colors.White;
 	}
 
+	/// <summary>
+	/// Tracks player velocity, updates selection zones, handles freezes and context menus, and steers the cursor.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		_time += dt;
@@ -211,6 +237,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Opens the retro right-click context menu and selects the next attack command.
+	/// </summary>
 	private void OpenContextMenu()
 	{
 		Sfx.MouseClick.Play(this);
@@ -229,6 +258,10 @@ public partial class MouseCursorEnemy : EnemyBase
 		_contextMenuTimer = ContextMenuDuration;
 	}
 
+	/// <summary>
+	/// Launches the queued context-menu attack command against the player.
+	/// </summary>
+	/// <param name="player">The active player node to target.</param>
 	private void ExecutePendingCommand(Node2D player)
 	{
 		switch (_pendingCommand)
@@ -251,6 +284,12 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Creates a new selection zone ahead of the player and begins tracing its contour.
+	/// </summary>
+	/// <param name="player">The active player node to lead and target.</param>
+	/// <param name="isRage">Whether the zone uses faster rage-mode settings.</param>
+	/// <param name="spawnPasteOnLock">Whether to spawn a copy-paste echo zone once drawing completes.</param>
 	private void StartDrawingZone(Node2D player, bool isRage, bool spawnPasteOnLock)
 	{
 		float playerSpeed = player is CharacterBody2D pBody ? Mathf.Abs(pBody.Velocity.X) : 0.0f;
@@ -311,6 +350,11 @@ public partial class MouseCursorEnemy : EnemyBase
 		_currentlyDrawingZone = zone;
 	}
 
+	/// <summary>
+	/// Spawns a Ctrl+V echo selection zone offset from a source zone in warning-lock phase.
+	/// </summary>
+	/// <param name="source">The original selection zone being duplicated.</param>
+	/// <param name="player">The active player node used to choose the paste direction.</param>
 	private void SpawnPasteEchoZone(ActiveSelectionZone source, Node2D player)
 	{
 		float dirX = !Mathf.IsZeroApprox(_lastMoveDirX) ? _lastMoveDirX : (GD.Randf() < 0.5f ? 1.0f : -1.0f);
@@ -351,6 +395,12 @@ public partial class MouseCursorEnemy : EnemyBase
 		_zones.Add(echo);
 	}
 
+	/// <summary>
+	/// Computes a forward predictive offset based on smoothed player movement velocity.
+	/// </summary>
+	/// <param name="forZone">True to compute lead for zone placement; false for cursor chasing.</param>
+	/// <param name="isRage">Whether to apply rage-mode lead multipliers.</param>
+	/// <returns>The predicted offset vector in pixels.</returns>
 	private Vector2 ComputeMovementLead(bool forZone, bool isRage)
 	{
 		// Fade out forward lead smoothly if the player has been standing still
@@ -386,6 +436,11 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Advances timers on all active zones, transitions their phases, and damages players caught during execution.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
+	/// <param name="player">The active player node, or null if unavailable.</param>
 	private void UpdateActiveZones(float dt, Node2D player)
 	{
 		for (int i = _zones.Count - 1; i >= 0; i--)
@@ -455,6 +510,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Updates the status label and cursor tint for enraged and not-responding states.
+	/// </summary>
 	private void UpdateVisualState()
 	{
 		if (_rageLabel != null)
@@ -486,6 +544,12 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Samples a world-space point along a zone's closed perimeter at the given normalized progress.
+	/// </summary>
+	/// <param name="zone">The selection zone whose contour is sampled.</param>
+	/// <param name="progress">Normalized distance along the perimeter from 0 to 1.</param>
+	/// <returns>The interpolated world position on the contour.</returns>
 	private static Vector2 SamplePointAlongContour(ActiveSelectionZone zone, float progress)
 	{
 		float targetDist = Mathf.Clamp(progress, 0.0f, 1.0f) * zone.TotalPerimeter;
@@ -503,6 +567,12 @@ public partial class MouseCursorEnemy : EnemyBase
 		return zone.ContourWorld[0];
 	}
 
+	/// <summary>
+	/// Checks whether any of the player's vertical body sample points lie inside the selection zone.
+	/// </summary>
+	/// <param name="player">The player node to test.</param>
+	/// <param name="zone">The selection zone to test against.</param>
+	/// <returns>True if the player overlaps the zone; otherwise, false.</returns>
 	private static bool IsPlayerInsideZone(Node2D player, ActiveSelectionZone zone)
 	{
 		Vector2 p = player.GlobalPosition;
@@ -544,6 +614,13 @@ public partial class MouseCursorEnemy : EnemyBase
 		return false;
 	}
 
+	/// <summary>
+	/// Builds a closed world-space polygon contour for the specified selection shape.
+	/// </summary>
+	/// <param name="shape">The geometric shape to construct.</param>
+	/// <param name="center">World-space center of the shape.</param>
+	/// <param name="radius">Base radius of the shape in pixels.</param>
+	/// <returns>An array of vertices forming a closed loop.</returns>
 	private static Vector2[] BuildClosedContour(SelectionShape shape, Vector2 center, float radius)
 	{
 		switch (shape)
@@ -586,6 +663,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Draws all active selection zones, the context menu popup, and the not-responding spinner.
+	/// </summary>
 	public override void _Draw()
 	{
 		if (Engine.IsEditorHint())
@@ -609,6 +689,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Draws the retro OS right-click context menu highlighting the pending attack command.
+	/// </summary>
 	private void DrawContextMenu()
 	{
 		Vector2 origin = ToLocal(_contextMenuWorldPos);
@@ -645,6 +728,9 @@ public partial class MouseCursorEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Draws the spinning blue loading ring while the cursor is frozen in its not-responding state.
+	/// </summary>
 	private void DrawLoadingSpinner()
 	{
 		// Pixel-art spinning blue loading ring around the frozen cursor!
@@ -655,6 +741,10 @@ public partial class MouseCursorEnemy : EnemyBase
 		PixelArtDraw.PixelArc(this, c, 11.0f, startA + Mathf.Pi * 1.45f, startA + Mathf.Pi * 1.80f, new Color(0.85f, 0.96f, 1.0f, 0.70f), 2.0f);
 	}
 
+	/// <summary>
+	/// Draws an individual selection zone according to its drawing, warning-lock, or execute phase.
+	/// </summary>
+	/// <param name="zone">The selection zone to render.</param>
 	private void DrawZone(ActiveSelectionZone zone)
 	{
 		if (zone.ContourWorld == null || zone.ContourWorld.Length < 3)

@@ -16,6 +16,12 @@ public partial class SecurityLaserGate : StaticBody2D
 	private Label _label;
 	private float _time;
 
+	/// <summary>
+	/// Configures the laser gate height, lock text, and initial open state.
+	/// </summary>
+	/// <param name="height">Height of the laser barrier in pixels.</param>
+	/// <param name="lockText">Text displayed above the locked gate.</param>
+	/// <param name="startOpen">Whether the gate starts open and non-blocking.</param>
 	public void Configure(float height, string lockText, bool startOpen = false)
 	{
 		_gateHeight = Mathf.Max(32.0f, height);
@@ -23,6 +29,9 @@ public partial class SecurityLaserGate : StaticBody2D
 		IsOpen = startOpen;
 	}
 
+	/// <summary>
+	/// Creates the barrier collision shape and status label based on the configured state.
+	/// </summary>
 	public override void _Ready()
 	{
 		ZIndex = 4;
@@ -57,6 +66,10 @@ public partial class SecurityLaserGate : StaticBody2D
 		AddChild(_label);
 	}
 
+	/// <summary>
+	/// Opens or closes the laser gate, updating collision and label visibility.
+	/// </summary>
+	/// <param name="open">True to disable the barrier; false to enable blocking.</param>
 	public void SetOpen(bool open)
 	{
 		if (IsOpen == open)
@@ -77,6 +90,10 @@ public partial class SecurityLaserGate : StaticBody2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Advances the laser pulse animation timer while the gate is closed.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		_time += (float)delta;
@@ -86,6 +103,9 @@ public partial class SecurityLaserGate : StaticBody2D
 		}
 	}
 
+	/// <summary>
+	/// Draws the laser emitter caps and either an open indicator or pulsing barrier beams.
+	/// </summary>
 	public override void _Draw()
 	{
 		// Top & bottom emitters always remain visible

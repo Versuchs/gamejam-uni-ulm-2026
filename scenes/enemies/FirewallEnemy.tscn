@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/enemies/FirewallEnemy.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/enemies/firewall.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/enemies/firewall/firewall.png" id="2_tex"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/FlameWallWave.tscn" id="3_wave"]
 [ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="4_hit"]
 [ext_resource type="FontFile" uid="uid://cnlj5g56ybhd7" path="res://assets/fonts/PeaberryDoublespace.ttf" id="5_font"]
@@ -62,40 +62,53 @@ color = Color(1, 0.52, 0.18, 1)
 layer = 12
 visible = false
 
-[node name="BarRoot" type="Control" parent="BossHud"]
+[node name="HudRoot" type="Control" parent="BossHud"]
 layout_mode = 3
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -155.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopCenter" type="CenterContainer" parent="BossHud/HudRoot"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
 offset_top = 6.0
-offset_right = 155.0
-offset_bottom = 32.0
+offset_bottom = 36.0
 grow_horizontal = 2
 mouse_filter = 2
 
-[node name="NameLabel" type="Label" parent="BossHud/BarRoot"]
-layout_mode = 0
-offset_right = 310.0
-offset_bottom = 12.0
+[node name="BarRoot" type="VBoxContainer" parent="BossHud/HudRoot/TopCenter"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="NameLabel" type="Label" parent="BossHud/HudRoot/TopCenter/BarRoot"]
+layout_mode = 2
+size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.88, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "FIREWALL BOSS  [4/4 SEGMENTS]"
 horizontal_alignment = 1
 
-[node name="HpBg" type="ColorRect" parent="BossHud/BarRoot"]
-layout_mode = 0
-offset_left = 10.0
-offset_top = 14.0
-offset_right = 300.0
-offset_bottom = 24.0
+[node name="HpBg" type="ColorRect" parent="BossHud/HudRoot/TopCenter/BarRoot"]
+custom_minimum_size = Vector2(260, 10)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
 color = Color(0.14, 0.08, 0.12, 0.92)
 
-[node name="HpFill" type="ColorRect" parent="BossHud/BarRoot/HpBg"]
+[node name="HpFill" type="ColorRect" parent="BossHud/HudRoot/TopCenter/BarRoot/HpBg"]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
-offset_right = 288.0
+offset_right = 258.0
 offset_bottom = 8.0
+mouse_filter = 2
 color = Color(0.98, 0.52, 0.18, 1)

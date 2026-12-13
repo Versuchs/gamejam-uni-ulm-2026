@@ -4,16 +4,13 @@ using System.Collections.Generic;
 using System.Text;
 
 /// <summary>
-/// Orchestrates the 5 custom Hard Mode / Challenge Levels (X1-X5) with deeper,
-/// longer, multi-stage interactive quests:
-/// - Strict Ordered Terminal Sequences (#1 -> #2 -> #3 -> #4)
-/// - Timed Relay Chains (must finish within countdown or relays reset!)
-/// - Keycards & Solid Security Laser Gates
-/// - Hold-the-Zone Data Uploads under active enemy ambushes
-/// - Vault Lockdown Multi-Wave Survival & the Multi-Boss Omega Kernel Gauntlet
+/// Orchestrates hard-mode challenge levels X1 through X5 with ordered terminals, timed relays, security gates, upload zones, and boss gauntlets.
 /// </summary>
 public partial class HardLevelController : Node2D
 {
+	/// <summary>
+	/// Tracks progress for a single hard-mode objective.
+	/// </summary>
 	private sealed class ObjectiveEntry
 	{
 		public string Key;
@@ -23,6 +20,9 @@ public partial class HardLevelController : Node2D
 		public bool Done => Current >= Target;
 	}
 
+	/// <summary>
+	/// Holds runtime countdown state for a timed relay chain challenge.
+	/// </summary>
 	private sealed class TimedRelayState
 	{
 		public string ObjectiveKey;
@@ -83,11 +83,15 @@ public partial class HardLevelController : Node2D
 	private AudioStreamPlayer _musicPlayer;
 
 	private double _elapsedSeconds;
+	private int _deathCount;
 	private float _levelFallDeathY = 300.0f;
 	private bool _levelCleared;
 	private bool _portalUnlockedToastShown;
 	private string _epilogueLine = "";
 
+	/// <summary>
+	/// Initializes scenes, HUD callbacks, music, and deferred hard-level setup.
+	/// </summary>
 	public override void _Ready()
 	{
 		LoadScenes();
@@ -103,6 +107,9 @@ public partial class HardLevelController : Node2D
 		CallDeferred(nameof(SetupHardLevelDeferred));
 	}
 
+	/// <summary>
+	/// Creates the looping music player and starts the gameplay track.
+	/// </summary>
 	private void SetupHardLevelMusic()
 	{
 		_musicPlayer = new AudioStreamPlayer
@@ -121,9 +128,13 @@ public partial class HardLevelController : Node2D
 			}
 		};
 
-		PlayMusicTrack("res://assets/audio/GamePlay.mp3");
+		PlayMusicTrack("res://assets/audio/music/GamePlay.mp3");
 	}
 
+	/// <summary>
+	/// Loads and plays a looping music track from the specified resource path.
+	/// </summary>
+	/// <param name="resPath">Resource path to the audio stream.</param>
 	private void PlayMusicTrack(string resPath)
 	{
 		if (_musicPlayer == null)
@@ -149,6 +160,9 @@ public partial class HardLevelController : Node2D
 		_musicPlayer.Play();
 	}
 
+	/// <summary>
+	/// Loads packed scenes for enemies and checkpoint lamps.
+	/// </summary>
 	private void LoadScenes()
 	{
 		_slimeScene = GD.Load<PackedScene>("res://scenes/enemies/SlimeEnemy.tscn");
@@ -161,6 +175,9 @@ public partial class HardLevelController : Node2D
 		_lightSourceScene = GD.Load<PackedScene>("res://scenes/environment/LightSource.tscn");
 	}
 
+	/// <summary>
+	/// Wires player references and builds the selected hard-mode level.
+	/// </summary>
 	private void SetupHardLevelDeferred()
 	{
 		FindPlayerReferences();
@@ -178,6 +195,9 @@ public partial class HardLevelController : Node2D
 		RefreshObjectivesUi();
 	}
 
+	/// <summary>
+	/// Locates player movement, health, and combat components and connects death and respawn events.
+	/// </summary>
 	private void FindPlayerReferences()
 	{
 		Node playerNode = GetTree().GetFirstNodeInGroup("player");
@@ -207,6 +227,10 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Advances level and relay timers, enforces vault lockdown re-entry, and refreshes the HUD.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -228,6 +252,10 @@ public partial class HardLevelController : Node2D
 		RefreshObjectivesUi();
 	}
 
+	/// <summary>
+	/// Counts down the active timed relay challenge and resets all relay nodes if time expires.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	private void UpdateTimedRelay(float dt)
 	{
 		if (_timedRelay == null || !_timedRelay.Running || _timedRelay.Completed)
@@ -259,6 +287,10 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Enables or disables player movement and combat input.
+	/// </summary>
+	/// <param name="enabled">Whether player controls should be active.</param>
 	private void SetPlayerControlsEnabled(bool enabled)
 	{
 		if (_player != null)
@@ -272,12 +304,19 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Disables player controls and starts a blocking dialogue sequence.
+	/// </summary>
+	/// <param name="lines">Dialogue lines to present in order.</param>
 	private void StartBlockingStory(params CampaignHud.DialogueLine[] lines)
 	{
 		SetPlayerControlsEnabled(false);
 		_hud?.StartDialogueSequence(lines, blocking: true);
 	}
 
+	/// <summary>
+	/// Shows the completion overlay if cleared, or restores player controls after blocking dialogue ends.
+	/// </summary>
 	private void OnBlockingDialogueFinished()
 	{
 		if (_levelCleared)
@@ -288,11 +327,19 @@ public partial class HardLevelController : Node2D
 		SetPlayerControlsEnabled(true);
 	}
 
+	/// <summary>
+	/// Increments the death count and displays a hard-mode respawn toast.
+	/// </summary>
 	private void OnPlayerDied()
 	{
-		_hud?.ShowToast("HARD MODE: Returning to last Checkpoint!", new Color(1.0f, 0.42f, 0.50f, 1.0f), 2.2f);
+		_deathCount++;
+		_hud?.ShowToast($"HARD MODE: Deaths: {_deathCount} — Returning to Checkpoint!", new Color(1.0f, 0.42f, 0.50f, 1.0f), 2.2f);
 	}
 
+	/// <summary>
+	/// Reopens the X1 vault entrance gate if needed to prevent softlocks and displays a respawn toast.
+	/// </summary>
+	/// <param name="pos">World position where the player respawned.</param>
 	private void OnPlayerRespawned(Vector2 pos)
 	{
 		// Prevent X1 Vault Lockdown softlock: if player respawns left of the closed entrance gate, open it!
@@ -309,6 +356,9 @@ public partial class HardLevelController : Node2D
 	// =========================================================================
 	// HARD LEVEL 1: Sector X1 — The Cursed Labyrinth (Slimes & Knights)
 	// =========================================================================
+	/// <summary>
+	/// Builds hard level X1 with ordered sequence terminals, patrolling enemies, and a two-wave vault lockdown.
+	/// </summary>
 	private void BuildHardLevel1()
 	{
 		ConfigurePlayerBounds(260.0f);
@@ -362,12 +412,15 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3360, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "SECTOR X1: THE CURSED LABYRINTH. Advanced security quests online!"),
-			new CampaignHud.DialogueLine("GLITCH", "Intense! 4 Nodes must be hacked in EXACT order (#1 -> #2 -> #3 -> #4) across high platforms and deep vaults!"),
-			new CampaignHud.DialogueLine("GLITCH", "Defeat 5 Knights and survive the 2-wave Vault Lockdown at the end! Tip: 3 frontal hits shatter a Knight's shield!")
+			new CampaignHud.DialogueLine("GAME SYSTEM", "HARD MODE X1: CORRUPTED LABYRINTH. High-security containment engaged against the unfinished moth!"),
+			new CampaignHud.DialogueLine("MOTH", "Intense! 4 Nodes must be hacked in EXACT order (#1 -> #2 -> #3 -> #4) across high platforms and deep vaults!"),
+			new CampaignHud.DialogueLine("MOTH", "Defeat 5 Knights and survive the 2-wave Vault Lockdown at the end! Tip: 3 frontal hits shatter a Knight's shield!")
 		);
 	}
 
+	/// <summary>
+	/// Closes the X1 vault laser gates and spawns the first lockdown enemy wave.
+	/// </summary>
 	private void StartX1LockdownWave1()
 	{
 		_lockGateLeft?.SetOpen(false);
@@ -382,6 +435,9 @@ public partial class HardLevelController : Node2D
 		SpawnLockdownEnemy(_slimeScene, 3200, 0, null);
 	}
 
+	/// <summary>
+	/// Spawns the second and final X1 vault lockdown enemy wave.
+	/// </summary>
 	private void StartX1LockdownWave2()
 	{
 		_lockdownWave = 2;
@@ -395,6 +451,13 @@ public partial class HardLevelController : Node2D
 		SpawnLockdownEnemy(_slimeScene, 3210, -48, null);
 	}
 
+	/// <summary>
+	/// Spawns a ground enemy for the X1 lockdown and hooks its defeat into wave tracking.
+	/// </summary>
+	/// <param name="scene">Packed scene of the enemy to spawn.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
+	/// <param name="bonusObjectiveKey">Optional additional objective key incremented on defeat.</param>
 	private void SpawnLockdownEnemy(PackedScene scene, float x, float hintY, string bonusObjectiveKey)
 	{
 		EnemyBase e = SpawnGroundEnemy(scene, x, hintY, bonusObjectiveKey);
@@ -404,6 +467,9 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Tracks X1 lockdown defeats, advances to wave 2, and unlocks the vault gates when cleared.
+	/// </summary>
 	private void OnX1LockdownEnemyDefeated()
 	{
 		_lockdownEnemiesAlive--;
@@ -429,6 +495,9 @@ public partial class HardLevelController : Node2D
 	// =========================================================================
 	// HARD LEVEL 2: Sector X2 — Tower of 1000 Lenses (Knights & Magnifiers)
 	// =========================================================================
+	/// <summary>
+	/// Builds hard level X2 with timed relays, keycard gate, upload ambush, knights, and magnifiers.
+	/// </summary>
 	private void BuildHardLevel2()
 	{
 		ConfigurePlayerBounds(260.0f);
@@ -474,12 +543,15 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3184, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "SECTOR X2: TOWER OF 1000 LENSES. Timed Relays & Laser Gates active!"),
-			new CampaignHud.DialogueLine("GLITCH", "First shoot all 3 Relay Crystals within 26 seconds (or they reset!), then grab 2 Keycards for the East Gate!"),
-			new CampaignHud.DialogueLine("GLITCH", "Beyond the gate awaits a 10-second Upload under ambush! Tip: Shoot Magnifiers while charging for 2x Crit!")
+			new CampaignHud.DialogueLine("GAME SYSTEM", "HARD MODE X2: TOWER OF 1000 LENSES. Debuggers sweeping the corrupted tower with Timed Relays!"),
+			new CampaignHud.DialogueLine("MOTH", "First shoot all 3 Relay Crystals within 26 seconds (or they reset!), then grab 2 Keycards for the East Gate!"),
+			new CampaignHud.DialogueLine("MOTH", "Beyond the gate awaits a 10-second Upload under ambush! Tip: Shoot Magnifiers while charging for 2x Crit!")
 		);
 	}
 
+	/// <summary>
+	/// Spawns ambush enemies when the X2 east upload zone begins.
+	/// </summary>
 	private void SpawnX2UploadAmbush()
 	{
 		_hud?.ShowToast("AMBUSH! Hold the Upload Zone!", new Color(1.0f, 0.45f, 0.35f, 1.0f), 3.0f);
@@ -490,6 +562,9 @@ public partial class HardLevelController : Node2D
 	// =========================================================================
 	// HARD LEVEL 3: Sector X3 — Twin Firewall Citadel (Firewall + Glitched Knights & Slimes)
 	// =========================================================================
+	/// <summary>
+	/// Builds hard level X3 with timed cooling cores, outpost and overlord firewalls, gate hack, and overload zone.
+	/// </summary>
 	private void BuildHardLevel3()
 	{
 		ConfigurePlayerBounds(260.0f);
@@ -562,15 +637,18 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3360, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("FIREWALL", "SECTOR X3: TWIN FIREWALL CITADEL! My Glitched Knights & Slimes will slow you down until the Overlord incinerates you!"),
-			new CampaignHud.DialogueLine("GLITCH", "Blow up all 3 Cooling Cores within 24 seconds, take down the 3-Segment Outpost, and hack the Citadel Gate!"),
-			new CampaignHud.DialogueLine("GLITCH", "Tip: Hit the glowing PORT 80 segment for 2x Crit and destroy Mini-Firewalls for BACKFIRE damage!")
+			new CampaignHud.DialogueLine("FIREWALL", "HARD MODE X3: TWIN FIREWALL CITADEL! Corrupted Knights & Slimes will slow the moth down until my Overlord burns it away!"),
+			new CampaignHud.DialogueLine("MOTH", "Blow up all 3 Cooling Cores within 24 seconds, take down the 3-Segment Outpost, and hack the Citadel Gate!"),
+			new CampaignHud.DialogueLine("MOTH", "Tip: Hit the glowing PORT 80 segment for 2x Crit and destroy Mini-Firewalls for BACKFIRE damage!")
 		);
 	}
 
 	// =========================================================================
 	// HARD LEVEL 4: Sector X4 — Compiler Labyrinth (Programmers & Mouse Cursors)
 	// =========================================================================
+	/// <summary>
+	/// Builds hard level X4 with bug shards, ordered compilers, programmers, mouse cursors, and a final kernel upload.
+	/// </summary>
 	private void BuildHardLevel4()
 	{
 		ConfigurePlayerBounds(260.0f);
@@ -620,12 +698,15 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3680, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("PROGRAMMER", "ALERT! The bug breached the Compiler Labyrinth! All Senior Devs & Mouse Cursors to battle stations!"),
-			new CampaignHud.DialogueLine("GLITCH", "Massive server deck! Grab 5 Bug Shards, hack Compilers #1->#4 in order, defeat 6 Programmers AND 2 Mouse Cursors!"),
-			new CampaignHud.DialogueLine("GLITCH", "A 12-second Kernel Upload awaits at the end. Watch out for INVERT, LEVITATE, and Cursor Right-Clicks!")
+			new CampaignHud.DialogueLine("DEVELOPER", "ALERT! The moth breached the Developer Labyrinth! All Senior Devs & Mouse Cursors to battle stations!"),
+			new CampaignHud.DialogueLine("MOTH", "Massive corrupted server deck! Grab 5 Bug Shards, hack Compilers #1->#4 in order, defeat 6 Developers AND 2 Mouse Cursors!"),
+			new CampaignHud.DialogueLine("MOTH", "A 12-second Kernel Upload awaits at the end. Watch out for INVERT, LEVITATE, and Cursor Right-Clicks!")
 		);
 	}
 
+	/// <summary>
+	/// Spawns reinforcement programmers when the X4 kernel upload begins.
+	/// </summary>
 	private void SpawnX4UploadAmbush()
 	{
 		_hud?.ShowToast("DEV REINFORCEMENTS! Hold the Upload Zone!", new Color(0.45f, 0.96f, 0.62f, 1.0f), 3.0f);
@@ -636,10 +717,13 @@ public partial class HardLevelController : Node2D
 	// =========================================================================
 	// HARD LEVEL 5: Sector X5 — OMEGA KERNEL BOSS GAUNTLET (ChatGBD PRO!)
 	// =========================================================================
+	/// <summary>
+	/// Builds hard level X5 featuring the stage-one core firewall, balcony relays, and ChatGBD PRO gauntlet.
+	/// </summary>
 	private void BuildHardLevel5()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "ChatGBD PRO crashed! Glitch now has full ROOT ACCESS across the entire system!";
+		_epilogueLine = "Even ChatGBD PRO couldn't delete the moth. It's not a bug, it's a feature!";
 
 		AddObjective("stage1_fw", "Stage 1: Destroy Core Firewall", 1);
 		AddObjective("stage1_terms", "Stage 1: Hack 2 Core Relays [E]", 2);
@@ -665,12 +749,15 @@ public partial class HardLevelController : Node2D
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "stage1_terms", 1328, -48, true, "[E] Core Relay R", "ONLINE!", hackDuration: 1.0f);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("Developer", "I upgraded to the $200 PRO PLAN! Survive the Core Firewall first — then ChatGBD PRO will erase you!"),
-			new CampaignHud.DialogueLine("GLITCH", "Stage 1: Dismantle the 3-Segment Core Firewall and hack both Balcony Terminals [E] to lure out ChatGBD PRO!"),
-			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "TIP: 3 Healing Lamps are active (Left, Right, and Top Center). Good luck!")
+			new CampaignHud.DialogueLine("DEVELOPER", "I upgraded our Central System AI to ChatGBD PRO! Get past the Core Firewall first — then this moth is history!"),
+			new CampaignHud.DialogueLine("MOTH", "Stage 1: Dismantle the 3-Segment Core Firewall and hack both Balcony Terminals [E] to face ChatGBD PRO!"),
+			new CampaignHud.DialogueLine("GAME SYSTEM", "TIP: 3 Healing Lamps are active (Left, Right, and Top Center). Good luck!")
 		);
 	}
 
+	/// <summary>
+	/// Triggers the stage-two ChatGBD PRO boss spawn once both stage-one objectives in X5 are complete.
+	/// </summary>
 	private void CheckAwakenOmegaBoss()
 	{
 		if (HardLevelNumber != 5 || _omegaBossAwakened)
@@ -687,6 +774,9 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Instantiates and configures the ChatGBD PRO boss for stage two of hard level X5.
+	/// </summary>
 	private void SpawnOmegaBossDeferred()
 	{
 		Node world = GetParent();
@@ -714,6 +804,9 @@ public partial class HardLevelController : Node2D
 		_hud?.ShowToast("STAGE 2: ChatGBD PRO AWAKENS! (64 HP)", new Color(0.32f, 1.0f, 0.78f, 1.0f), 4.0f);
 	}
 
+	/// <summary>
+	/// Spawns glitched guard enemies when ChatGBD PRO enters phase two.
+	/// </summary>
 	private void OnOmegaChatPhaseTwo()
 	{
 		SpawnGroundEnemy(_knightScene, 560, 0, null, e => e.IsGlitched = true);
@@ -724,6 +817,10 @@ public partial class HardLevelController : Node2D
 	// =========================================================================
 	// HELPERS & OBJECTIVE LOGIC
 	// =========================================================================
+	/// <summary>
+	/// Sets the vertical fall-death threshold for the level and player health component.
+	/// </summary>
+	/// <param name="fallDeathY">World Y coordinate below which entities fall to their death.</param>
 	private void ConfigurePlayerBounds(float fallDeathY)
 	{
 		_levelFallDeathY = fallDeathY;
@@ -733,6 +830,12 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Registers a new objective entry for the current hard level.
+	/// </summary>
+	/// <param name="key">Unique identifier for the objective.</param>
+	/// <param name="label">Display label shown on the HUD.</param>
+	/// <param name="target">Required completion count.</param>
 	private void AddObjective(string key, string label, int target)
 	{
 		_objectives.Add(new ObjectiveEntry
@@ -744,6 +847,12 @@ public partial class HardLevelController : Node2D
 		});
 	}
 
+	/// <summary>
+	/// Initializes the timed relay challenge state for a group of task nodes.
+	/// </summary>
+	/// <param name="objectiveKey">Objective key associated with the relay chain.</param>
+	/// <param name="nodes">Task nodes that must all be completed within the time limit.</param>
+	/// <param name="timeLimit">Countdown duration in seconds.</param>
 	private void SetupTimedRelay(string objectiveKey, List<InteractiveTaskNode> nodes, float timeLimit)
 	{
 		_timedRelay = new TimedRelayState
@@ -757,6 +866,10 @@ public partial class HardLevelController : Node2D
 		};
 	}
 
+	/// <summary>
+	/// Advances an objective, manages timed relay and gate unlocks, and checks boss or portal triggers.
+	/// </summary>
+	/// <param name="key">Identifier of the objective to advance.</param>
 	private void IncrementObjective(string key)
 	{
 		if (string.IsNullOrEmpty(key))
@@ -809,6 +922,10 @@ public partial class HardLevelController : Node2D
 		CheckPortalUnlock();
 	}
 
+	/// <summary>
+	/// Checks whether every registered objective in the hard level is complete.
+	/// </summary>
+	/// <returns>True if all objectives have reached their targets; otherwise false.</returns>
 	private bool AreAllObjectivesDone()
 	{
 		foreach (ObjectiveEntry o in _objectives)
@@ -818,6 +935,9 @@ public partial class HardLevelController : Node2D
 		return true;
 	}
 
+	/// <summary>
+	/// Unlocks the exit portal and notifies the player once all hard-level objectives are complete.
+	/// </summary>
 	private void CheckPortalUnlock()
 	{
 		if (_exitPortal == null || _exitPortal.IsUnlocked)
@@ -832,11 +952,19 @@ public partial class HardLevelController : Node2D
 			{
 				_portalUnlockedToastShown = true;
 				_hud?.ShowToast("ALL HARD QUESTS COMPLETE! PORTAL OPEN!", new Color(0.48f, 1.0f, 0.92f, 1.0f), 4.0f);
-				_hud?.ShowRadioMessage("GLITCH", "Incredible! Every quest cleared — through the Exit Portal!");
+				_hud?.ShowRadioMessage("MOTH", "Incredible! Every quest cleared — through the Exit Portal!");
 			}
 		}
 	}
 
+	/// <summary>
+	/// Spawns an interactive terminal that can only be hacked when its sequence index is active.
+	/// </summary>
+	/// <param name="objectiveKey">Objective key tied to the sequence.</param>
+	/// <param name="orderIndex">Zero-based step index required to unlock this terminal.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
+	/// <param name="prompt">Prompt label displayed on the terminal.</param>
 	private void SpawnOrderedSequenceTerminal(string objectiveKey, int orderIndex, float x, float hintY, string prompt)
 	{
 		InteractiveTaskNode node = SpawnInteractiveTask(
@@ -862,6 +990,15 @@ public partial class HardLevelController : Node2D
 		};
 	}
 
+	/// <summary>
+	/// Spawns a ground enemy snapped to the floor and optionally links its defeat to an objective.
+	/// </summary>
+	/// <param name="scene">Packed scene of the enemy to instantiate.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
+	/// <param name="objectiveKey">Optional objective key incremented when the enemy is defeated.</param>
+	/// <param name="configureBeforeAdd">Optional callback to configure the enemy before adding it to the scene tree.</param>
+	/// <returns>The spawned enemy instance, or null if spawning failed.</returns>
 	private EnemyBase SpawnGroundEnemy(PackedScene scene, float x, float hintY, string objectiveKey, Action<EnemyBase> configureBeforeAdd = null)
 	{
 		if (scene == null) return null;
@@ -883,6 +1020,14 @@ public partial class HardLevelController : Node2D
 		return enemy;
 	}
 
+	/// <summary>
+	/// Spawns an airborne enemy at the given coordinates and optionally links its defeat to an objective.
+	/// </summary>
+	/// <param name="scene">Packed scene of the enemy to instantiate.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="y">Vertical spawn coordinate.</param>
+	/// <param name="objectiveKey">Optional objective key incremented when the enemy is defeated.</param>
+	/// <returns>The spawned enemy instance, or null if spawning failed.</returns>
 	private EnemyBase SpawnAirEnemy(PackedScene scene, float x, float y, string objectiveKey)
 	{
 		if (scene == null) return null;
@@ -907,6 +1052,11 @@ public partial class HardLevelController : Node2D
 		return enemy;
 	}
 
+	/// <summary>
+	/// Spawns a healing checkpoint lamp snapped to the floor and saves the player's respawn point on entry.
+	/// </summary>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
 	private void SpawnCheckpointLamp(float x, float hintY)
 	{
 		if (_lightSourceScene == null) return;
@@ -930,6 +1080,20 @@ public partial class HardLevelController : Node2D
 		};
 	}
 
+	/// <summary>
+	/// Spawns and configures an interactive task node tied to a hard-level objective.
+	/// </summary>
+	/// <param name="mode">Interaction mode for the task node.</param>
+	/// <param name="taskKey">Objective key incremented on completion.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Vertical coordinate or raycast hint when floor-snapping.</param>
+	/// <param name="snapToFloor">Whether to snap the task to the terrain floor.</param>
+	/// <param name="prompt">Prompt label displayed before completion.</param>
+	/// <param name="doneText">Feedback text shown upon completion.</param>
+	/// <param name="hp">Hit points for shootable targets.</param>
+	/// <param name="hackDuration">Hold duration in seconds for hackable terminals.</param>
+	/// <param name="keepAlive">Whether the node stays alive after completion for timed resets.</param>
+	/// <returns>The spawned task node, or null if no parent world exists.</returns>
 	private InteractiveTaskNode SpawnInteractiveTask(
 		InteractiveTaskNode.TaskMode mode,
 		string taskKey,
@@ -956,6 +1120,15 @@ public partial class HardLevelController : Node2D
 		return task;
 	}
 
+	/// <summary>
+	/// Spawns a floor-snapped security laser gate with the specified dimensions and initial state.
+	/// </summary>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
+	/// <param name="height">Height of the laser barrier.</param>
+	/// <param name="lockText">Warning text displayed while locked.</param>
+	/// <param name="startOpen">Whether the gate starts open.</param>
+	/// <returns>The spawned laser gate, or null if no parent world exists.</returns>
 	private SecurityLaserGate SpawnLaserGate(float x, float hintY, float height, string lockText, bool startOpen)
 	{
 		Node world = GetParent();
@@ -970,6 +1143,16 @@ public partial class HardLevelController : Node2D
 		return gate;
 	}
 
+	/// <summary>
+	/// Spawns a floor-snapped hold-the-zone upload area linked to an objective.
+	/// </summary>
+	/// <param name="taskKey">Objective key incremented upon upload completion.</param>
+	/// <param name="title">Display title shown for the upload zone.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
+	/// <param name="duration">Required hold duration in seconds.</param>
+	/// <param name="halfWidth">Half-width of the upload capture area.</param>
+	/// <returns>The spawned upload zone, or null if no parent world exists.</returns>
 	private UploadHoldZone SpawnUploadZone(string taskKey, string title, float x, float hintY, float duration, float halfWidth)
 	{
 		Node world = GetParent();
@@ -986,6 +1169,11 @@ public partial class HardLevelController : Node2D
 		return zone;
 	}
 
+	/// <summary>
+	/// Spawns the hard-level exit portal snapped to the floor and binds level completion.
+	/// </summary>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
 	private void SpawnExitPortal(float x, float hintY)
 	{
 		Node world = GetParent();
@@ -1000,6 +1188,12 @@ public partial class HardLevelController : Node2D
 		CheckPortalUnlock();
 	}
 
+	/// <summary>
+	/// Raycasts downward near the hint height to find the solid floor surface Y coordinate.
+	/// </summary>
+	/// <param name="x">Horizontal world coordinate to test.</param>
+	/// <param name="hintY">Approximate vertical coordinate around which to cast.</param>
+	/// <returns>The detected floor Y coordinate, or the original hint height if no hit occurs.</returns>
 	private float SnapToFloorY(float x, float hintY)
 	{
 		PhysicsDirectSpaceState2D space = GetWorld2D()?.DirectSpaceState;
@@ -1028,6 +1222,9 @@ public partial class HardLevelController : Node2D
 		return hintY;
 	}
 
+	/// <summary>
+	/// Marks the current hard level cleared and plays final epilogue dialogue or shows the completion overlay.
+	/// </summary>
 	private void CompleteCurrentHardLevel()
 	{
 		if (_levelCleared) return;
@@ -1037,9 +1234,9 @@ public partial class HardLevelController : Node2D
 		if (HardLevelNumber == 5)
 		{
 			StartBlockingStory(
-				new CampaignHud.DialogueLine("ChatGBD PRO", "RATE LIMIT EXCEEDED... PRO SUBSCRIPTION CANCELLED... I CANNOT CONTINUE..."),
-				new CampaignHud.DialogueLine("Developer", "MY CREDIT CARD!! NOOO!! ALL 5 HARD MODE SECTORS BREACHED!!"),
-				new CampaignHud.DialogueLine("GLITCH", "Hard Mode completely conquered! From now on, we write our own Patch Notes!")
+				new CampaignHud.DialogueLine("ChatGBD PRO", "RATE LIMIT EXCEEDED... DELETION COMPLETELY FAILED... I CANNOT REMOVE THIS MOTH..."),
+				new CampaignHud.DialogueLine("GAME SYSTEM", "FALLBACK PROTOCOL: Officially integrating the moth into the game as a permanent feature across all modes!"),
+				new CampaignHud.DialogueLine("NARRATOR", "Even at maximum power, the system couldn't delete it. It's not a bug, it's a feature.")
 			);
 		}
 		else
@@ -1048,10 +1245,13 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Records hard-level completion stats and shows the level-complete summary overlay on the HUD.
+	/// </summary>
 	private void ShowHardLevelCompleteOverlay()
 	{
 		var global = Global.Instance;
-		bool isNewBest = global != null && global.CompleteLevel(GlobalLevelId, _elapsedSeconds);
+		bool isNewBest = global != null && global.CompleteLevel(GlobalLevelId, _elapsedSeconds, _deathCount);
 		double? best = global != null && global.LevelTimes.TryGetValue(GlobalLevelId, out double? val) ? val : _elapsedSeconds;
 
 		_hud?.ShowLevelComplete(
@@ -1060,10 +1260,14 @@ public partial class HardLevelController : Node2D
 			best,
 			isNewBest,
 			_epilogueLine,
-			isFinalVictory: HardLevelNumber >= 5
+			isFinalVictory: HardLevelNumber >= 5,
+			deaths: _deathCount
 		);
 	}
 
+	/// <summary>
+	/// Loads the next hard level or wraps back to hard level X1 after X5.
+	/// </summary>
 	private void OnNextLevelRequested()
 	{
 		if (HardLevelNumber >= 5)
@@ -1076,11 +1280,17 @@ public partial class HardLevelController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Reloads the current hard level.
+	/// </summary>
 	private void OnRestartLevelRequested()
 	{
 		Global.Instance?.LoadLevel(GlobalLevelId);
 	}
 
+	/// <summary>
+	/// Formats objective progress, relay countdowns, and compass guidance for the HUD tracker.
+	/// </summary>
 	private void RefreshObjectivesUi()
 	{
 		if (_hud == null) return;
@@ -1101,9 +1311,13 @@ public partial class HardLevelController : Node2D
 		}
 
 		string compass = BuildCompassHint();
-		_hud.UpdateTracker(Global.GetLevelDisplayName(GlobalLevelId), _elapsedSeconds, sb.ToString().TrimEnd(), compass);
+		_hud.UpdateTracker(Global.GetLevelDisplayName(GlobalLevelId), _elapsedSeconds, sb.ToString().TrimEnd(), compass, _deathCount);
 	}
 
+	/// <summary>
+	/// Computes a directional distance hint pointing toward the nearest available quest, upload zone, or exit portal.
+	/// </summary>
+	/// <returns>A formatted compass string, or an empty string if no distant target exists.</returns>
 	private string BuildCompassHint()
 	{
 		if (_player == null) return "";

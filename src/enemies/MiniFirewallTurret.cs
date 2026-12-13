@@ -7,9 +7,13 @@ using Godot;
 /// </summary>
 public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 {
-	private const string DefaultFirewallTexturePath = "res://assets/enemies/firewall.png";
+	private const string DefaultFirewallTexturePath = "res://assets/enemies/firewall/firewall.png";
 	private const string DefaultHitEffectPath = "res://scenes/player/HitEffect.tscn";
 
+	/// <summary>
+	/// Emitted when the player destroys this turret so the parent boss can receive backfire damage.
+	/// </summary>
+	/// <param name="turretWorldPos">World position where the turret was destroyed.</param>
 	[Signal]
 	public delegate void DestroyedByPlayerEventHandler(Vector2 turretWorldPos);
 
@@ -42,6 +46,12 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 	private float _hitFlashTimer;
 	private PlayerHealth _overlappingPlayer;
 
+	/// <summary>
+	/// Configures the turret's firing direction, texture, and overheated stats.
+	/// </summary>
+	/// <param name="shootDirectionX">Horizontal firing direction sign.</param>
+	/// <param name="texture">Optional texture override for the turret sprite.</param>
+	/// <param name="overheated">Whether to boost fire rate and bolt speed for the overheated phase.</param>
 	public void Initialize(float shootDirectionX, Texture2D texture = null, bool overheated = false)
 	{
 		ShootDirection = shootDirectionX >= 0.0f ? 1.0f : -1.0f;
@@ -53,6 +63,9 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Initializes physics settings, collision exceptions, child visuals, and deploy timers.
+	/// </summary>
 	public override void _Ready()
 	{
 		AddToGroup("enemy");
@@ -80,6 +93,9 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		_fireTimer = 0.55f;
 	}
 
+	/// <summary>
+	/// Procedurally constructs the turret's collider, sprite, contact hitbox, and health bar.
+	/// </summary>
 	private void BuildNodes()
 	{
 		// Solid body collider (for terrain landing + player projectile hits)
@@ -135,6 +151,11 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		AddChild(_hpBg);
 	}
 
+	/// <summary>
+	/// Applies damage to the turret and emits the destroyed signal if health reaches zero.
+	/// </summary>
+	/// <param name="amount">The amount of damage to inflict.</param>
+	/// <param name="hitDirection">The incoming hit direction vector.</param>
 	public void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (amount <= 0 || CurrentHp <= 0)
@@ -154,6 +175,9 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Immediately destroys the turret without emitting the player-destroyed backfire signal.
+	/// </summary>
 	public void ForceDestroy()
 	{
 		if (IsQueuedForDeletion())
@@ -163,6 +187,10 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		ExplodeAndFree(Vector2.Up);
 	}
 
+	/// <summary>
+	/// Spawns an explosion effect and frees the turret node.
+	/// </summary>
+	/// <param name="hitDir">Direction vector used to orient the burst effect.</param>
 	private void ExplodeAndFree(Vector2 hitDir)
 	{
 		if (_hitEffectScene != null)
@@ -181,6 +209,10 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		QueueFree();
 	}
 
+	/// <summary>
+	/// Applies gravity, manages lifetime and deployment, handles contact damage, and fires bolts.
+	/// </summary>
+	/// <param name="delta">Elapsed physics frame time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -237,6 +269,10 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Updates deploy scaling, hit flash, charge pulsing, and redraws turret indicators.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -275,6 +311,9 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Spawns and launches a horizontal fire bolt in the turret's locked firing direction.
+	/// </summary>
 	private void FireDirectionalBolt()
 	{
 		Node worldParent = GetParent() ?? GetTree().Root;
@@ -290,6 +329,9 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		Sfx.FireAttack.Play(this, pitch: 1.3f, gainDb: -6);
 	}
 
+	/// <summary>
+	/// Updates the compact health bar visibility and fill width.
+	/// </summary>
 	private void UpdateHpBar()
 	{
 		if (_hpBg == null || _hpFill == null)
@@ -302,6 +344,10 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		_hpFill.Size = new Vector2(14.0f * ratio, 2.0f);
 	}
 
+	/// <summary>
+	/// Tracks an overlapping player and applies contact damage if the turret is deployed.
+	/// </summary>
+	/// <param name="body">The body that entered the contact hitbox.</param>
 	private void OnContactBodyEntered(Node2D body)
 	{
 		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");
@@ -317,6 +363,10 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Clears the tracked overlapping player when leaving the contact hitbox.
+	/// </summary>
+	/// <param name="body">The body that exited the contact hitbox.</param>
 	private void OnContactBodyExited(Node2D body)
 	{
 		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");
@@ -326,6 +376,9 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Draws the summoning glow, directional muzzle arrow, and charge orb.
+	/// </summary>
 	public override void _Draw()
 	{
 		// Ground summoning glow while rising
@@ -371,6 +424,13 @@ public partial class MiniFirewallBolt : Area2D
 	private float _traveled;
 	private float _time;
 
+	/// <summary>
+	/// Configures the fire bolt's direction, speed, damage, and maximum travel range.
+	/// </summary>
+	/// <param name="dirX">Horizontal travel direction sign.</param>
+	/// <param name="speed">Movement speed in pixels per second.</param>
+	/// <param name="damage">Damage dealt to the player on impact.</param>
+	/// <param name="maxRange">Maximum travel distance before despawning.</param>
 	public void Initialize(float dirX, float speed, int damage, float maxRange)
 	{
 		_dirX = dirX >= 0.0f ? 1.0f : -1.0f;
@@ -379,6 +439,9 @@ public partial class MiniFirewallBolt : Area2D
 		_maxRange = maxRange;
 	}
 
+	/// <summary>
+	/// Sets up the bolt's collision layers, circular hitbox, and collision callback.
+	/// </summary>
 	public override void _Ready()
 	{
 		CollisionLayer = 0;
@@ -393,6 +456,10 @@ public partial class MiniFirewallBolt : Area2D
 		BodyEntered += OnBodyEntered;
 	}
 
+	/// <summary>
+	/// Moves the bolt horizontally and frees it once it exceeds its maximum range.
+	/// </summary>
+	/// <param name="delta">Elapsed physics frame time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -408,11 +475,19 @@ public partial class MiniFirewallBolt : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Requests a redraw each frame to animate the bolt's flickering trail.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Damages the player or destroys the bolt upon hitting solid terrain.
+	/// </summary>
+	/// <param name="body">The body that collided with the bolt.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		if (body == null || body.IsInGroup("enemy"))
@@ -435,6 +510,9 @@ public partial class MiniFirewallBolt : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Draws the bolt's flickering fiery trail and glowing core.
+	/// </summary>
 	public override void _Draw()
 	{
 		float flicker = 0.85f + 0.22f * Mathf.Sin(_time * 42.0f);
@@ -464,6 +542,12 @@ public partial class FirewallBackfireOrb : Node2D
 	private float _duration = 0.48f;
 	private float _elapsed;
 
+	/// <summary>
+	/// Initializes the backfire orb's target boss, start position, and bonus damage.
+	/// </summary>
+	/// <param name="targetBoss">The Firewall boss to strike upon arrival.</param>
+	/// <param name="startPos">Starting world position of the orb.</param>
+	/// <param name="bonusDamage">Bonus backfire damage dealt to the boss.</param>
 	public void Initialize(FirewallEnemy targetBoss, Vector2 startPos, int bonusDamage = 4)
 	{
 		_targetBoss = targetBoss;
@@ -472,12 +556,19 @@ public partial class FirewallBackfireOrb : Node2D
 		_targetPos = targetBoss != null ? targetBoss.GlobalPosition + new Vector2(0.0f, -24.0f) : startPos;
 	}
 
+	/// <summary>
+	/// Sets the orb's draw order and initial world position.
+	/// </summary>
 	public override void _Ready()
 	{
 		ZIndex = 8;
 		GlobalPosition = _startPos;
 	}
 
+	/// <summary>
+	/// Moves the orb along an arc toward the boss and deals backfire damage on impact.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		_elapsed += (float)delta;
@@ -504,6 +595,9 @@ public partial class FirewallBackfireOrb : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Draws the pulsing layered energy orb.
+	/// </summary>
 	public override void _Draw()
 	{
 		float pulse = 0.85f + 0.25f * Mathf.Sin(_elapsed * 45.0f);

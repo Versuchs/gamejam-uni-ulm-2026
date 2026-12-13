@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/enemies/FlameWallWave.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/enemies/flame_wall.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/enemies/firewall/flame_wall.png" id="2_tex"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_wave_body"]
 size = Vector2(10, 18)

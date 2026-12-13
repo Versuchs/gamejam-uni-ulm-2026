@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/campaign/ChatGbdBoss.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/enemies/chadgibd.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/enemies/boss/chadgibd.png" id="2_tex"]
 [ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="3_hit"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/CodeProjectile.tscn" id="4_code"]
 

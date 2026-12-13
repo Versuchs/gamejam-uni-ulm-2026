@@ -13,10 +13,12 @@ config_version=5
 config/name="Gamejam"
 run/main_scene="uid://cjrwbwtf5ffv3"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="uid://bqs0w6r1heccg"
+config/windows_native_icon="res://assets/icons/icon.ico"
 
 [autoload]
 
-Global="*res://src/Global.cs"
+Global="*res://src/core/Global.cs"
 
 [display]
 

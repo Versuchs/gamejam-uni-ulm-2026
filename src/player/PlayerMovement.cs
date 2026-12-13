@@ -1,5 +1,8 @@
 using Godot;
 
+/// <summary>
+/// Controls player platforming movement, jumping, knockback, and animation state.
+/// </summary>
 public partial class PlayerMovement : CharacterBody2D, IDamageable
 {
 	public bool InputEnabled { get; set; } = true;
@@ -33,6 +36,9 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 	private AnimatedSprite2D _sprite;
 	private PlayerHealth _health;
 
+	/// <summary>
+	/// Caches gravity settings, animation sprite, and health component references.
+	/// </summary>
 	public override void _Ready()
 	{
 		_gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
@@ -41,6 +47,9 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 		_health = GetNodeOrNull<PlayerHealth>("PlayerHealth");
 	}
 
+	/// <summary>
+	/// Plays footstep audio on designated frames of the walk animation.
+	/// </summary>
 	private void OnAnimationFrameChanged()
 	{
 		if (InputEnabled && IsOnFloor() && _knockbackLockTimer <= 0.0f && Mathf.Abs(Velocity.X) > 5.0f
@@ -50,16 +59,30 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Forwards damage to the player's health component.
+	/// </summary>
+	/// <param name="amount">Number of hearts to deduct.</param>
 	public void TakeDamage(int amount)
 	{
 		_health?.TakeDamage(amount);
 	}
 
+	/// <summary>
+	/// Forwards directional damage to the player's health component.
+	/// </summary>
+	/// <param name="amount">Number of hearts to deduct.</param>
+	/// <param name="hitDirection">Direction of the incoming hit.</param>
 	public void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		_health?.TakeDamage(amount, hitDirection);
 	}
 
+	/// <summary>
+	/// Applies a knockback velocity impulse and temporarily locks horizontal control.
+	/// </summary>
+	/// <param name="impulse">Velocity impulse applied to the player.</param>
+	/// <param name="controlLockDuration">Duration in seconds during which input is locked.</param>
 	public void ApplyKnockback(Vector2 impulse, float controlLockDuration = 0.18f)
 	{
 		Velocity = impulse;
@@ -68,6 +91,10 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 		_coyoteTimer = 0.0f;
 	}
 
+	/// <summary>
+	/// Processes player movement, gravity, coyote time, jump buffering, and collisions.
+	/// </summary>
+	/// <param name="delta">Elapsed physics step time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		if (!InputEnabled)
@@ -184,6 +211,12 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 		_wasOnFloor = onFloor;
 	}
 
+	/// <summary>
+	/// Updates sprite facing, animation state, playback speed, and squash-and-stretch recovery.
+	/// </summary>
+	/// <param name="velocityX">Current horizontal velocity.</param>
+	/// <param name="inputDir">Current horizontal movement input direction.</param>
+	/// <param name="dt">Elapsed step time in seconds.</param>
 	public void UpdateSpriteRenderer(float velocityX, float inputDir, float dt)
 	{
 		if (_sprite == null)

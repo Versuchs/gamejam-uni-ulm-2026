@@ -1,19 +1,34 @@
 using Godot;
 
+/// <summary>
+/// Identifies the player's active attack mode.
+/// </summary>
 public enum AttackMode
 {
 	Ranged = 0,
 	Melee = 1
 }
 
+/// <summary>
+/// Handles player ranged and melee attacks, cooldowns, and combat visual feedback.
+/// </summary>
 public partial class PlayerCombat : Node2D
 {
 	private const string DefaultProjectileScenePath = "res://scenes/player/Projectile.tscn";
 	private const string DefaultMeleeScenePath = "res://scenes/player/MeleeAttack.tscn";
 
+	/// <summary>
+	/// Emitted when the player executes an attack.
+	/// </summary>
+	/// <param name="direction">Normalized direction of the attack.</param>
+	/// <param name="attackMode">Integer value of the active attack mode.</param>
 	[Signal]
 	public delegate void AttackPerformedEventHandler(Vector2 direction, int attackMode);
 
+	/// <summary>
+	/// Emitted when the player's active attack mode changes.
+	/// </summary>
+	/// <param name="newAttackMode">Integer value of the newly selected attack mode.</param>
 	[Signal]
 	public delegate void AttackModeChangedEventHandler(int newAttackMode);
 
@@ -50,6 +65,9 @@ public partial class PlayerCombat : Node2D
 	public bool CombatEnabled { get; set; } = true;
 	public Vector2 LastAimDirection { get; private set; } = Vector2.Right;
 
+	/// <summary>
+	/// Resolves player node references and loads default attack scenes.
+	/// </summary>
 	public override void _Ready()
 	{
 		_playerBody = GetParentOrNull<CharacterBody2D>();
@@ -66,6 +84,10 @@ public partial class PlayerCombat : Node2D
 		CurrentAttackMode = AttackMode.Ranged;
 	}
 
+	/// <summary>
+	/// Updates attack cooldowns, feedback visuals, and polls attack input.
+	/// </summary>
+	/// <param name="delta">Elapsed physics step time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -90,6 +112,10 @@ public partial class PlayerCombat : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Reads directional attack input and returns a normalized aim vector.
+	/// </summary>
+	/// <returns>Normalized aim direction, or zero when no attack key is pressed.</returns>
 	public Vector2 GetAimDirection()
 	{
 		int x = 0;
@@ -108,6 +134,11 @@ public partial class PlayerCombat : Node2D
 		return new Vector2(x, y).Normalized();
 	}
 
+	/// <summary>
+	/// Attempts to perform an attack in the specified aim direction.
+	/// </summary>
+	/// <param name="aimDirection">Desired attack direction vector.</param>
+	/// <returns>True if an attack was executed; otherwise, false.</returns>
 	public bool TryAttack(Vector2 aimDirection)
 	{
 		if (!CanAttack || aimDirection == Vector2.Zero)
@@ -137,6 +168,10 @@ public partial class PlayerCombat : Node2D
 		return true;
 	}
 
+	/// <summary>
+	/// Sets the active attack mode and emits a change signal if it differs.
+	/// </summary>
+	/// <param name="mode">Attack mode to activate.</param>
 	public void SetAttackMode(AttackMode mode)
 	{
 		if (CurrentAttackMode == mode)
@@ -148,6 +183,9 @@ public partial class PlayerCombat : Node2D
 		EmitSignal(SignalName.AttackModeChanged, (int)CurrentAttackMode);
 	}
 
+	/// <summary>
+	/// Switches between ranged and melee attack modes.
+	/// </summary>
 	public void ToggleAttackMode()
 	{
 		AttackMode next = CurrentAttackMode == AttackMode.Ranged
@@ -156,6 +194,11 @@ public partial class PlayerCombat : Node2D
 		SetAttackMode(next);
 	}
 
+	/// <summary>
+	/// Spawns and initializes a player projectile in the given direction.
+	/// </summary>
+	/// <param name="direction">Normalized firing direction.</param>
+	/// <returns>True if the projectile was spawned; otherwise, false.</returns>
 	private bool FireProjectile(Vector2 direction)
 	{
 		if (ProjectileScene == null)
@@ -181,6 +224,11 @@ public partial class PlayerCombat : Node2D
 		return true;
 	}
 
+	/// <summary>
+	/// Spawns and attaches a melee strike hitbox in the given direction.
+	/// </summary>
+	/// <param name="direction">Normalized strike direction.</param>
+	/// <returns>True if the melee strike was spawned; otherwise, false.</returns>
 	private bool PerformMeleeStrike(Vector2 direction)
 	{
 		if (MeleeAttackScene == null)
@@ -196,6 +244,10 @@ public partial class PlayerCombat : Node2D
 		return true;
 	}
 
+	/// <summary>
+	/// Displays and orients the muzzle flash sprite for a ranged shot.
+	/// </summary>
+	/// <param name="direction">Normalized firing direction.</param>
 	private void TriggerMouthFlash(Vector2 direction)
 	{
 		if (_mouthFlash == null)
@@ -211,6 +263,9 @@ public partial class PlayerCombat : Node2D
 		_mouthFlashRemaining = MouthFlashDuration;
 	}
 
+	/// <summary>
+	/// Draws the compact cooldown indicator bar above the player while recharging.
+	/// </summary>
 	public override void _Draw()
 	{
 		// Clean mini shot-cooldown bar right above the player's head while recharging!
@@ -229,6 +284,10 @@ public partial class PlayerCombat : Node2D
 		DrawRect(new Rect2(origin, new Vector2(barW * readyRatio, barH)), new Color(0.76f, 0.42f, 1.0f, 0.95f), true);
 	}
 
+	/// <summary>
+	/// Applies facing flip and recoil squash-and-stretch to the player sprite.
+	/// </summary>
+	/// <param name="direction">Normalized attack direction.</param>
 	private void TriggerCharacterFeedback(Vector2 direction)
 	{
 		if (_playerSprite == null)
@@ -247,6 +306,10 @@ public partial class PlayerCombat : Node2D
 			: new Vector2(0.90f, 1.12f);
 	}
 
+	/// <summary>
+	/// Updates muzzle flash fade-out and recovers player sprite scale over time.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	private void UpdateVisualFeedback(float dt)
 	{
 		if (_mouthFlash != null && _mouthFlash.Visible)

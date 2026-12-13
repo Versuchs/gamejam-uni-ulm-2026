@@ -1,6 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 
+/// <summary>Represents a glowing lamp area that pulses visually and heals players standing inside it.</summary>
 [Tool]
 public partial class LightSource : Area2D
 {
@@ -100,6 +101,7 @@ public partial class LightSource : Area2D
 	private float _time;
 	private readonly HashSet<PlayerHealth> _occupants = new();
 
+	/// <summary>Caches sprite references, applies visual overrides, and connects body overlap signals.</summary>
 	public override void _Ready()
 	{
 		_lampSprite = GetNodeOrNull<Sprite2D>("LampSprite");
@@ -115,6 +117,7 @@ public partial class LightSource : Area2D
 		BodyExited += OnBodyExited;
 	}
 
+	/// <summary>Notifies all occupying players that they have exited this light source.</summary>
 	public override void _ExitTree()
 	{
 		if (Engine.IsEditorHint())
@@ -132,6 +135,8 @@ public partial class LightSource : Area2D
 		_occupants.Clear();
 	}
 
+	/// <summary>Animates the glow sprite's pulsing scale and opacity each frame.</summary>
+	/// <param name="delta">The elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		if (Engine.IsEditorHint() || _glowSprite == null || !_showGlow)
@@ -154,6 +159,7 @@ public partial class LightSource : Area2D
 		_glowSprite.Modulate = mod;
 	}
 
+	/// <summary>Synchronizes the lamp and glow sprites with the exported visual properties.</summary>
 	private void ApplyVisuals()
 	{
 		if (!IsInsideTree())
@@ -186,6 +192,8 @@ public partial class LightSource : Area2D
 		}
 	}
 
+	/// <summary>Registers an entering player body to begin healing inside this light source.</summary>
+	/// <param name="body">The 2D body that entered the area.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		PlayerHealth health = FindPlayerHealth(body);
@@ -198,6 +206,8 @@ public partial class LightSource : Area2D
 		health.EnterLightSource(this, HealDurationPerHeart);
 	}
 
+	/// <summary>Unregisters an exiting player body to stop healing from this light source.</summary>
+	/// <param name="body">The 2D body that exited the area.</param>
 	private void OnBodyExited(Node2D body)
 	{
 		PlayerHealth health = FindPlayerHealth(body);
@@ -210,6 +220,9 @@ public partial class LightSource : Area2D
 		health.ExitLightSource(this);
 	}
 
+	/// <summary>Resolves the <see cref="PlayerHealth"/> component associated with a colliding node.</summary>
+	/// <param name="body">The colliding node to inspect.</param>
+	/// <returns>The associated <see cref="PlayerHealth"/> node, or null if none is found.</returns>
 	private static PlayerHealth FindPlayerHealth(Node body)
 	{
 		if (body == null)

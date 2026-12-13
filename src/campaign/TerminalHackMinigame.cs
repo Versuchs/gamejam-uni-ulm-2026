@@ -12,12 +12,21 @@ public partial class TerminalHackMinigame : CanvasLayer
 
 	public static bool IsActive { get; private set; }
 
+	/// <summary>
+	/// Emitted when the player successfully inputs the full arrow sequence.
+	/// </summary>
 	[Signal]
 	public delegate void HackSucceededEventHandler();
 
+	/// <summary>
+	/// Emitted when the player cancels the hacking minigame.
+	/// </summary>
 	[Signal]
 	public delegate void HackCancelledEventHandler();
 
+	/// <summary>
+	/// Directional inputs used in a terminal hacking sequence.
+	/// </summary>
 	public enum HackDir { Up = 0, Down = 1, Left = 2, Right = 3 }
 
 	private string _terminalTitle = "CACHE TERMINAL";
@@ -34,6 +43,11 @@ public partial class TerminalHackMinigame : CanvasLayer
 	private Label _statusLabel;
 	private ArrowSequenceDisplay _arrowDisplay;
 
+	/// <summary>
+	/// Configures the terminal header title and directional sequence length.
+	/// </summary>
+	/// <param name="title">Display title for the hacked terminal.</param>
+	/// <param name="sequenceLength">Number of directional inputs required to succeed.</param>
 	public void Configure(string title, int sequenceLength = 5)
 	{
 		_terminalTitle = string.IsNullOrWhiteSpace(title)
@@ -42,6 +56,9 @@ public partial class TerminalHackMinigame : CanvasLayer
 		_sequenceLength = Mathf.Clamp(sequenceLength, 4, 7);
 	}
 
+	/// <summary>
+	/// Pauses the scene tree, generates the hacking sequence, and constructs the console UI.
+	/// </summary>
 	public override void _Ready()
 	{
 		Layer = 35;
@@ -55,11 +72,17 @@ public partial class TerminalHackMinigame : CanvasLayer
 		BuildUi();
 	}
 
+	/// <summary>
+	/// Clears the global active flag when the minigame leaves the scene tree.
+	/// </summary>
 	public override void _ExitTree()
 	{
 		IsActive = false;
 	}
 
+	/// <summary>
+	/// Generates a random sequence of directional inputs for the current hack attempt.
+	/// </summary>
 	private void GenerateSequence()
 	{
 		_sequence = new HackDir[_sequenceLength];
@@ -70,6 +93,9 @@ public partial class TerminalHackMinigame : CanvasLayer
 		_currentIndex = 0;
 	}
 
+	/// <summary>
+	/// Builds the dimmed backdrop, pixel console frame, labels, and arrow sequence display.
+	/// </summary>
 	private void BuildUi()
 	{
 		FontFile font = GD.Load<FontFile>(DefaultFontPath);
@@ -144,6 +170,13 @@ public partial class TerminalHackMinigame : CanvasLayer
 		_card.AddChild(pauseNote);
 	}
 
+	/// <summary>
+	/// Applies the pixel font, size, foreground color, and dark outline to a label.
+	/// </summary>
+	/// <param name="lbl">Target label to style.</param>
+	/// <param name="font">Font resource to apply when available.</param>
+	/// <param name="size">Font size in pixels.</param>
+	/// <param name="color">Foreground text color.</param>
 	private static void ApplyFont(Label lbl, FontFile font, int size, Color color)
 	{
 		if (font != null)
@@ -156,6 +189,10 @@ public partial class TerminalHackMinigame : CanvasLayer
 		lbl.AddThemeConstantOverride("outline_size", 2);
 	}
 
+	/// <summary>
+	/// Animates console error shake, LED states, arrow bounce, and completion delay.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -190,6 +227,10 @@ public partial class TerminalHackMinigame : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Processes directional key presses and escape cancellation for the hacking sequence.
+	/// </summary>
+	/// <param name="event">Incoming input event to evaluate.</param>
 	public override void _Input(InputEvent @event)
 	{
 		if (_finished || @event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
@@ -254,6 +295,10 @@ public partial class TerminalHackMinigame : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Restores prior pause state, emits the outcome signal, and frees the minigame overlay.
+	/// </summary>
+	/// <param name="succeeded">True if the hack succeeded; false if cancelled.</param>
 	private void CloseAndEmit(bool succeeded)
 	{
 		IsActive = false;
@@ -278,6 +323,12 @@ public partial class TerminalHackMinigame : CanvasLayer
 		private bool _error;
 		private bool _done;
 
+		/// <summary>
+		/// Updates animation time and status flags for the console frame and triggers a redraw.
+		/// </summary>
+		/// <param name="time">Elapsed animation time in seconds.</param>
+		/// <param name="error">Whether an input error flash is active.</param>
+		/// <param name="done">Whether the hacking sequence is complete.</param>
 		public void SetAnimState(float time, bool error, bool done)
 		{
 			_time = time;
@@ -286,6 +337,9 @@ public partial class TerminalHackMinigame : CanvasLayer
 			QueueRedraw();
 		}
 
+		/// <summary>
+		/// Renders the double-bezel pixel terminal chassis, blinking LEDs, and CRT scanlines.
+		/// </summary>
 		public override void _Draw()
 		{
 			float w = Size.X;
@@ -382,6 +436,12 @@ public partial class TerminalHackMinigame : CanvasLayer
 		private bool _errorFlash;
 		private float _time;
 
+		/// <summary>
+		/// Updates the displayed arrow sequence, completion progress, and error state.
+		/// </summary>
+		/// <param name="dirs">Ordered array of required directional inputs.</param>
+		/// <param name="doneCount">Number of inputs matched so far.</param>
+		/// <param name="errorFlash">Whether error flash styling is active.</param>
 		public void SetState(HackDir[] dirs, int doneCount, bool errorFlash)
 		{
 			_dirs = dirs ?? Array.Empty<HackDir>();
@@ -390,6 +450,11 @@ public partial class TerminalHackMinigame : CanvasLayer
 			QueueRedraw();
 		}
 
+		/// <summary>
+		/// Updates the animation timestamp and error flash flag and queues a redraw.
+		/// </summary>
+		/// <param name="time">Elapsed animation time in seconds.</param>
+		/// <param name="errorFlash">Whether error flash styling is active.</param>
 		public void SetAnimTime(float time, bool errorFlash)
 		{
 			_time = time;
@@ -397,6 +462,9 @@ public partial class TerminalHackMinigame : CanvasLayer
 			QueueRedraw();
 		}
 
+		/// <summary>
+		/// Draws the row of beveled pixel keycaps and their bitmap directional arrows.
+		/// </summary>
 		public override void _Draw()
 		{
 			if (_dirs.Length == 0)
@@ -469,6 +537,14 @@ public partial class TerminalHackMinigame : CanvasLayer
 			}
 		}
 
+		/// <summary>
+		/// Renders a single 7x7 bitmap directional arrow with a drop shadow.
+		/// </summary>
+		/// <param name="ox">Top-left X coordinate of the arrow bitmap.</param>
+		/// <param name="oy">Top-left Y coordinate of the arrow bitmap.</param>
+		/// <param name="dir">Direction the arrow points.</param>
+		/// <param name="col">Primary fill color of the arrow pixels.</param>
+		/// <param name="shadowCol">Shadow color drawn beneath each arrow pixel.</param>
 		private void DrawPixelArrow(float ox, float oy, HackDir dir, Color col, Color shadowCol)
 		{
 			string[] bmp = dir switch

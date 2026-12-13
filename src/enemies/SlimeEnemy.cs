@@ -1,5 +1,8 @@
 using Godot;
 
+/// <summary>
+/// Jumping slime enemy that pursues the player with telegraphed leaps and double-hop combos.
+/// </summary>
 [Tool]
 public partial class SlimeEnemy : EnemyBase
 {
@@ -20,6 +23,9 @@ public partial class SlimeEnemy : EnemyBase
 	private float _landingSquashTimer;
 	private int _doubleHopRemaining;
 
+	/// <summary>
+	/// Applies glitched stat modifiers and initializes the slime's jump cooldown and idle animation.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		if (IsGlitched)
@@ -37,6 +43,10 @@ public partial class SlimeEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Updates slime gravity, ground braking, windup timers, and player-tracking jump attacks.
+	/// </summary>
+	/// <param name="dt">Elapsed physics step time in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		Vector2 vel = Velocity;
@@ -179,6 +189,10 @@ public partial class SlimeEnemy : EnemyBase
 		_wasOnFloor = onFloor;
 	}
 
+	/// <summary>
+	/// Drives slime jump frames and fallback squash-and-stretch sprite scaling.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	protected override void OnEnemyProcess(float dt)
 	{
 		if (_landingSquashTimer > 0.0f)

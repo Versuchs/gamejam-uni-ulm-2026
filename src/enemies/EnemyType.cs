@@ -1,5 +1,8 @@
 using System;
 
+/// <summary>
+/// Enumerates all supported enemy monster types.
+/// </summary>
 public enum EnemyType
 {
 	Slime = 0,
@@ -10,6 +13,9 @@ public enum EnemyType
 	MouseCursor = 5
 }
 
+/// <summary>
+/// Bitmask flags representing sets of enabled enemy types.
+/// </summary>
 [Flags]
 public enum EnemyFlags
 {
@@ -23,8 +29,16 @@ public enum EnemyFlags
 	All = Slime | Knight | Programmer | Magnifier | Firewall | MouseCursor
 }
 
+/// <summary>
+/// Maps enemy types to their bitmask flags and Godot scene resource paths.
+/// </summary>
 public static class EnemyCatalog
 {
+	/// <summary>
+	/// Converts an enemy type to its corresponding bitmask flag.
+	/// </summary>
+	/// <param name="type">Enemy type to convert.</param>
+	/// <returns>Bitmask flag corresponding to <paramref name="type"/>, or <see cref="EnemyFlags.None"/> if unknown.</returns>
 	public static EnemyFlags ToFlag(EnemyType type) => type switch
 	{
 		EnemyType.Slime => EnemyFlags.Slime,
@@ -36,6 +50,11 @@ public static class EnemyCatalog
 		_ => EnemyFlags.None
 	};
 
+	/// <summary>
+	/// Resolves the packed scene resource path for the given enemy type.
+	/// </summary>
+	/// <param name="type">Enemy type to look up.</param>
+	/// <returns>Resource path of the enemy scene, or an empty string if unknown.</returns>
 	public static string GetScenePath(EnemyType type) => type switch
 	{
 		EnemyType.Slime => "res://scenes/enemies/SlimeEnemy.tscn",

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/enemies/KnightEnemy.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/enemies/knight.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/enemies/knights/knight.png" id="2_tex"]
 [ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="3_hit"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
@@ -50,10 +50,11 @@ shape = SubResource("RectangleShape2D_sword")
 
 [node name="HpBarBg" type="ColorRect" parent="."]
 visible = false
+z_index = 10
 offset_left = -8.0
-offset_top = -30.0
+offset_top = -36.0
 offset_right = 8.0
-offset_bottom = -28.0
+offset_bottom = -34.0
 color = Color(0.12, 0.1, 0.18, 0.9)
 
 [node name="HpBarFill" type="ColorRect" parent="HpBarBg"]

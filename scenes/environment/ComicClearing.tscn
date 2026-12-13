@@ -11,7 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/terrain/BugTilesDirt.png" id="soil"]
 [ext_resource type="Texture2D" path="res://assets/environment/light_lamp.png" id="lamp"]
 [ext_resource type="Texture2D" path="res://assets/environment/light_glow.png" id="glow"]
-[ext_resource type="Texture2D" path="res://assets/enemies/yellow_knight_walk.png" id="knight"]
+[ext_resource type="Texture2D" path="res://assets/enemies/knights/yellow_knight_walk.png" id="knight"]
 
 [node name="ComicClearing" type="ColorRect"]
 anchor_right = 1.0

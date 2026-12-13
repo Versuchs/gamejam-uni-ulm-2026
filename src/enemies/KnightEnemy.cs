@@ -1,10 +1,16 @@
 using Godot;
 
+/// <summary>
+/// Melee knight enemy equipped with a breakable frontal shield, shield rush, and heavy cleave shockwave.
+/// </summary>
 [Tool]
 public partial class KnightEnemy : EnemyBase
 {
 	public override EnemyType EnemyKind => EnemyType.Knight;
 
+	/// <summary>
+	/// Defines the behavioral states of the Knight enemy.
+	/// </summary>
 	private enum KnightState
 	{
 		Patrol,
@@ -60,6 +66,15 @@ public partial class KnightEnemy : EnemyBase
 	private string _colorVariant = "blue";
 	private string _currentAnim = "";
 
+	/// <summary>
+	/// Returns the vertical offset for the glitched variant label above the knight.
+	/// </summary>
+	/// <returns>The local Y offset in pixels.</returns>
+	protected override float GetGlitchTagY() => -51.0f;
+
+	/// <summary>
+	/// Applies glitched stat modifiers, sets up animations, and initializes raycast and sword hitbox references.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		if (IsGlitched)
@@ -80,24 +95,12 @@ public partial class KnightEnemy : EnemyBase
 			_swordHitbox.BodyEntered += OnSwordBodyEntered;
 		}
 
-		// Compact floating status label (BLOCK, SHIELD BROKEN!, COUNTER!)
-		_blockLabel = new Label
-		{
-			Text = "BLOCK!",
-			Visible = false,
-			Position = new Vector2(-36.0f, -38.0f),
-			Size = new Vector2(72.0f, 12.0f),
-			HorizontalAlignment = HorizontalAlignment.Center
-		};
-		_blockLabel.AddThemeColorOverride("font_color", new Color(0.58f, 0.88f, 1.0f, 1.0f));
-		_blockLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.08f, 0.16f, 1.0f));
-		_blockLabel.AddThemeConstantOverride("outline_size", 2);
-		_blockLabel.AddThemeFontSizeOverride("font_size", 5);
-		AddChild(_blockLabel);
-
 		UpdateFacing();
 	}
 
+	/// <summary>
+	/// Loads the chosen knight color variant sprite sheets and builds its animated sprite frames.
+	/// </summary>
 	private void SetupAnimatedKnightSprite()
 	{
 		string chosen = !string.IsNullOrWhiteSpace(ColorVariantOverride)
@@ -105,10 +108,10 @@ public partial class KnightEnemy : EnemyBase
 			: KnightColors[(int)(GD.Randi() % KnightColors.Length)];
 		_colorVariant = chosen;
 
-		Texture2D idleTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_idle.png");
-		Texture2D walkTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_walk.png");
-		Texture2D attackTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_attack.png");
-		Texture2D blockTex = GD.Load<Texture2D>($"res://assets/enemies/{chosen}_knight_block.png");
+		Texture2D idleTex = GD.Load<Texture2D>($"res://assets/enemies/knights/{chosen}_knight_idle.png");
+		Texture2D walkTex = GD.Load<Texture2D>($"res://assets/enemies/knights/{chosen}_knight_walk.png");
+		Texture2D attackTex = GD.Load<Texture2D>($"res://assets/enemies/knights/{chosen}_knight_attack.png");
+		Texture2D blockTex = GD.Load<Texture2D>($"res://assets/enemies/knights/{chosen}_knight_block.png");
 		if (idleTex == null || walkTex == null)
 		{
 			return;
@@ -153,6 +156,16 @@ public partial class KnightEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Slices a horizontal sprite sheet into frames and registers them as an animation.
+	/// </summary>
+	/// <param name="frames">The target SpriteFrames resource.</param>
+	/// <param name="name">The animation name to add.</param>
+	/// <param name="sheet">The source sprite sheet texture.</param>
+	/// <param name="frameW">Width of each frame in pixels.</param>
+	/// <param name="frameH">Height of each frame in pixels.</param>
+	/// <param name="fps">Playback speed in frames per second.</param>
+	/// <param name="loop">Whether the animation should loop.</param>
 	private static void AddStripAnimation(SpriteFrames frames, string name, Texture2D sheet, int frameW, int frameH, double fps, bool loop)
 	{
 		frames.AddAnimation(name);
@@ -170,6 +183,11 @@ public partial class KnightEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Handles incoming damage, blocking frontal attacks with the shield, triggering guard breaks, and applying windup counter bonuses.
+	/// </summary>
+	/// <param name="amount">The incoming damage amount.</param>
+	/// <param name="hitDirection">The incoming hit direction vector.</param>
 	public override void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
@@ -186,6 +204,12 @@ public partial class KnightEnemy : EnemyBase
 			_shieldBlockFlashTimer = 0.28f;
 			KnockbackTimer = 0.08f;
 			Velocity = new Vector2(-_facing * 48.0f, Velocity.Y);
+			if (AnimSprite != null && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation("block"))
+			{
+				_currentAnim = "block";
+				AnimSprite.Play("block");
+				AnimSprite.Frame = 0;
+			}
 
 			if (_blockedShotsCount >= Mathf.Max(1, ShieldBlockLimit))
 			{
@@ -212,6 +236,12 @@ public partial class KnightEnemy : EnemyBase
 		base.TakeDamage(finalDamage, hitDirection);
 	}
 
+	/// <summary>
+	/// Displays a floating status popup above the knight for the specified duration.
+	/// </summary>
+	/// <param name="text">The message text to display.</param>
+	/// <param name="color">The font color for the popup.</param>
+	/// <param name="duration">Display duration in seconds.</param>
 	private void ShowStatusPopup(string text, Color color, float duration)
 	{
 		if (_blockLabel == null)
@@ -227,6 +257,9 @@ public partial class KnightEnemy : EnemyBase
 		_labelTimer = duration;
 	}
 
+	/// <summary>
+	/// Spawns a cyan burst effect when the knight's shield shatters from a guard break.
+	/// </summary>
 	private void SpawnShieldBreakBurst()
 	{
 		if (HitEffectScene == null || !IsInsideTree())
@@ -247,6 +280,11 @@ public partial class KnightEnemy : EnemyBase
 		fx.GlobalPosition = GlobalPosition + new Vector2(_facing * 10.0f, -12.0f);
 	}
 
+	/// <summary>
+	/// Determines whether an incoming attack arrives from in front of the knight's raised shield.
+	/// </summary>
+	/// <param name="hitDirection">The travel direction of the incoming attack.</param>
+	/// <returns>True if the attack strikes the front shield; otherwise, false.</returns>
 	private bool IsFrontalAttack(Vector2 hitDirection)
 	{
 		if (hitDirection == Vector2.Zero)
@@ -265,6 +303,10 @@ public partial class KnightEnemy : EnemyBase
 		return Mathf.Sign(dir.X) == -Mathf.Sign(_facing);
 	}
 
+	/// <summary>
+	/// Runs gravity, timers, and the knight's patrol, chase, shield rush, slash, and stagger state machine.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		Vector2 vel = Velocity;
@@ -456,6 +498,9 @@ public partial class KnightEnemy : EnemyBase
 		MoveAndSlide();
 	}
 
+	/// <summary>
+	/// Spawns a ground-skimming shockwave projectile forward during a heavy slash.
+	/// </summary>
 	private void SpawnGroundShockwave()
 	{
 		Node parent = GetParent() ?? GetTree().Root;
@@ -470,6 +515,10 @@ public partial class KnightEnemy : EnemyBase
 		wave.GlobalPosition = GlobalPosition + new Vector2(_facing * 14.0f, -4.0f);
 	}
 
+	/// <summary>
+	/// Updates visual timers, animated sprite playback, pivot alignment, and status color tints.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	protected override void OnEnemyProcess(float dt)
 	{
 		if (_shieldBlockFlashTimer > 0.0f)
@@ -499,39 +548,59 @@ public partial class KnightEnemy : EnemyBase
 			QueueRedraw();
 		}
 
-		// Animate the colorful Knight SpriteFrames cleanly
+		// Animate the colorful Knight SpriteFrames cleanly & sync attack frames with Windup/Slash!
 		if (AnimSprite != null && AnimSprite.Visible)
 		{
 			bool facingRight = _facing > 0.0f;
 			AnimSprite.FlipH = facingRight;
 
-			string desiredAnim;
-			if (_shieldBlockFlashTimer > 0.0f || _state == KnightState.ShieldRush)
+			if (_state == KnightState.Windup || _state == KnightState.Slash)
 			{
-				desiredAnim = "block";
-			}
-			else if (_state == KnightState.Windup || _state == KnightState.Slash)
-			{
-				desiredAnim = "attack";
-			}
-			else if (Mathf.Abs(Velocity.X) > 6.0f && IsOnFloor())
-			{
-				desiredAnim = "walk";
+				if (_currentAnim != "attack" && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation("attack"))
+				{
+					_currentAnim = "attack";
+					AnimSprite.Animation = "attack";
+					AnimSprite.Stop();
+				}
+				if (_state == KnightState.Windup)
+				{
+					float windupDur = Mathf.Max(0.05f, _isHeavySlash ? WindupDuration * 1.45f : WindupDuration);
+					float p = 1.0f - Mathf.Clamp(_stateTimer / windupDur, 0.0f, 1.0f);
+					AnimSprite.Frame = p < 0.5f ? 0 : 1;
+				}
+				else
+				{
+					float slashDur = Mathf.Max(0.04f, _isHeavySlash ? SlashDuration * 1.25f : SlashDuration);
+					float p = 1.0f - Mathf.Clamp(_stateTimer / slashDur, 0.0f, 1.0f);
+					AnimSprite.Frame = Mathf.Clamp(2 + (int)(p * 4.0f), 2, 5);
+				}
 			}
 			else
 			{
-				desiredAnim = "idle";
+				string desiredAnim;
+				if (_shieldBlockFlashTimer > 0.0f || _state == KnightState.ShieldRush)
+				{
+					desiredAnim = "block";
+				}
+				else if (Mathf.Abs(Velocity.X) > 6.0f && IsOnFloor())
+				{
+					desiredAnim = "walk";
+				}
+				else
+				{
+					desiredAnim = "idle";
+				}
+
+				if (desiredAnim != _currentAnim && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation(desiredAnim))
+				{
+					_currentAnim = desiredAnim;
+					AnimSprite.Play(desiredAnim);
+				}
 			}
 
-			if (desiredAnim != _currentAnim && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation(desiredAnim))
-			{
-				_currentAnim = desiredAnim;
-				AnimSprite.Play(desiredAnim);
-			}
-
-			// Zero-jitter pivot alignment via Position (NEVER Offset, because FlipH mirrors Offset in Godot!)
+			// Exact zero-jitter pivot alignment via Position (NEVER Offset, because FlipH mirrors Offset in Godot!)
 			bool isWideAnim = _currentAnim == "attack" || _currentAnim == "block";
-			float pivotX = isWideAnim ? (facingRight ? 8.0f : -8.0f) : 0.0f;
+			float pivotX = isWideAnim ? (facingRight ? 7.0f : -7.0f) : 0.0f;
 			AnimSprite.Offset = Vector2.Zero;
 
 			if (_state == KnightState.Staggered)
@@ -609,21 +678,24 @@ public partial class KnightEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Draws shield durability pips, stagger stars, windup glint, block sparks, and slash arcs.
+	/// </summary>
 	public override void _Draw()
 	{
-		if (Engine.IsEditorHint())
+		if (Engine.IsEditorHint() || IsDying)
 		{
 			return;
 		}
 
-		// Pixel-art Shield Durability Pips (no text — just crisp pixel squares like ChatGBD!)
+		// Borderless pixel-art Shield Durability Pips sitting cleanly above the HP bar (no frame!)
 		if (ShieldBlocksFrontalShots && (_blockedShotsCount > 0 || _shieldBrokenTimer > 0.0f || _shieldBlockFlashTimer > 0.0f || IsShieldRaised))
 		{
 			int total = Mathf.Max(1, ShieldBlockLimit);
 			int remaining = _shieldBrokenTimer > 0.0f ? 0 : Mathf.Clamp(total - _blockedShotsCount, 0, total);
 			float spacing = 6.0f;
 			float startX = -((total - 1) * spacing) * 0.5f;
-			float pipY = -36.0f;
+			float pipY = -41.0f;
 
 			for (int i = 0; i < total; i++)
 			{
@@ -638,10 +710,9 @@ public partial class KnightEnemy : EnemyBase
 				}
 				else
 				{
-					fill = new Color(0.14f, 0.16f, 0.24f, 0.88f);
+					fill = new Color(0.18f, 0.20f, 0.28f, 0.75f);
 				}
 
-				// Clean borderless 4x4 pixel shield pips (no dark frame!)
 				DrawRect(new Rect2(px - 2.0f, pipY - 2.0f, 4.0f, 4.0f), fill, true);
 			}
 		}
@@ -698,6 +769,9 @@ public partial class KnightEnemy : EnemyBase
 		PixelArtDraw.PixelArc(this, center, _isHeavySlash ? 16.0f : 13.0f, startAngle, endAngle, new Color(1.0f, 1.0f, 1.0f, alpha), 2.0f);
 	}
 
+	/// <summary>
+	/// Mirrors the knight's sprites, ledge-check raycast, and sword hitbox to match its facing direction.
+	/// </summary>
 	private void UpdateFacing()
 	{
 		if (Sprite != null)
@@ -720,6 +794,10 @@ public partial class KnightEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Damages the player when struck by the active sword hitbox during a slash.
+	/// </summary>
+	/// <param name="body">The body that entered the sword hitbox.</param>
 	private void OnSwordBodyEntered(Node2D body)
 	{
 		if (_hitPlayerThisSlash || body == null)
@@ -751,6 +829,13 @@ public partial class KnightShockwave : Area2D
 	private float _time;
 	private bool _hitPlayer;
 
+	/// <summary>
+	/// Configures the shockwave's travel direction, speed, damage, and maximum distance.
+	/// </summary>
+	/// <param name="dirX">Horizontal travel direction sign.</param>
+	/// <param name="speed">Movement speed in pixels per second.</param>
+	/// <param name="damage">Damage dealt to the player on hit.</param>
+	/// <param name="maxDistance">Maximum travel distance before despawning.</param>
 	public void Initialize(float dirX, float speed, int damage, float maxDistance)
 	{
 		_dirX = dirX >= 0.0f ? 1.0f : -1.0f;
@@ -759,6 +844,9 @@ public partial class KnightShockwave : Area2D
 		_maxDistance = maxDistance;
 	}
 
+	/// <summary>
+	/// Sets up collision layers, hitbox shape, and collision callbacks for the shockwave.
+	/// </summary>
 	public override void _Ready()
 	{
 		ZIndex = 5;
@@ -774,6 +862,10 @@ public partial class KnightShockwave : Area2D
 		BodyEntered += OnBodyEntered;
 	}
 
+	/// <summary>
+	/// Advances the shockwave horizontally and frees it after traveling its maximum distance.
+	/// </summary>
+	/// <param name="delta">Elapsed physics frame time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -789,11 +881,19 @@ public partial class KnightShockwave : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Queues a redraw each frame to update the fading shockwave visual.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Damages the player or frees the shockwave upon colliding with solid terrain.
+	/// </summary>
+	/// <param name="body">The body that entered the shockwave area.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		if (body == null || body.IsInGroup("enemy"))
@@ -816,6 +916,9 @@ public partial class KnightShockwave : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Draws the stepped pixel-art ground shockwave crest.
+	/// </summary>
 	public override void _Draw()
 	{
 		float fade = 1.0f - Mathf.Clamp(_traveled / Mathf.Max(1.0f, _maxDistance), 0.0f, 1.0f) * 0.65f;

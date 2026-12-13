@@ -13,12 +13,20 @@ public partial class HitEffect : Node2D
 	private float _scaleMultiplier = 1.0f;
 	private float _baseAngle;
 
+	/// <summary>
+	/// Initializes the hit effect direction and scale multiplier.
+	/// </summary>
+	/// <param name="direction">Impact direction used to orient the burst sparks.</param>
+	/// <param name="scaleMultiplier">Multiplier applied to the burst size and spread.</param>
 	public void Initialize(Vector2 direction, float scaleMultiplier = 1.0f)
 	{
 		_baseAngle = direction != Vector2.Zero ? direction.Angle() : 0.0f;
 		_scaleMultiplier = scaleMultiplier;
 	}
 
+	/// <summary>
+	/// Hides the legacy sprite and configures nearest-neighbor filtering on entry.
+	/// </summary>
 	public override void _Ready()
 	{
 		Sprite2D legacySprite = GetNodeOrNull<Sprite2D>("Sprite2D");
@@ -29,6 +37,10 @@ public partial class HitEffect : Node2D
 		TextureFilter = TextureFilterEnum.Nearest;
 	}
 
+	/// <summary>
+	/// Advances the effect timer and frees the node once the duration expires.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		_elapsed += (float)delta;
@@ -40,6 +52,9 @@ public partial class HitEffect : Node2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Draws the expanding pixel ring, sparks, and center flash.
+	/// </summary>
 	public override void _Draw()
 	{
 		float t = Duration > 0.0f ? Mathf.Clamp(_elapsed / Duration, 0.0f, 1.0f) : 1.0f;
