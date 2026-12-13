@@ -47,12 +47,12 @@ public partial class Global : Node
         2 => "Sektor 02: Klippen der Diagnose",
         3 => "Sektor 03: Firewall-Festung",
         4 => "Sektor 04: Code-Wolken",
-        5 => "Sektor 05: System-Kern (BOSS)",
+        5 => "Sektor 05: ChatGBD System-Kern (BOSS)",
         6 => "Sektor X1: Verfluchtes Labyrinth",
         7 => "Sektor X2: Turm der 1000 Linsen",
         8 => "Sektor X3: Doppelte Firewall",
         9 => "Sektor X4: Compiler-Labyrinth",
-        10 => "Sektor X5: OMEGA KERNEL (BOSS)",
+        10 => "Sektor X5: ChatGBD PRO KERNEL (BOSS)",
         _ => $"Level {levelNumber}"
     };
 
@@ -60,14 +60,14 @@ public partial class Global : Node
     {
         1 => "Slimes & Ritter",
         2 => "Ritter & Lupen",
-        3 => "Firewall-Boss",
-        4 => "Programmierer",
-        5 => "FINAL BOSS: Admin Cursor",
+        3 => "Firewall + Verbuggte Ritter & Slimes",
+        4 => "Programmierer & Mauscursor",
+        5 => "FINAL BOSS: ChatGBD",
         6 => "Sequenz + Lockdown (Slimes/Ritter)",
         7 => "Zeit-Relais + Upload (Ritter/Lupen)",
-        8 => "Zeit-Kerne + 5-Seg. Overlord FW",
-        9 => "Sequenz + Upload (Programmierer)",
-        10 => "ALL-STAR OMEGA BOSS GAUNTLET",
+        8 => "Firewall + Verbuggte Ritter & Slimes",
+        9 => "Sequenz + Upload (Programmierer/Cursor)",
+        10 => "BOSS GAUNTLET: Firewall + ChatGBD PRO",
         _ => ""
     };
 

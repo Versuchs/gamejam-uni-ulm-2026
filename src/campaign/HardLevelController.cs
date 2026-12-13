@@ -44,7 +44,8 @@ public partial class HardLevelController : Node2D
 	private PackedScene _magnifierScene;
 	private PackedScene _firewallScene;
 	private PackedScene _programmerScene;
-	private PackedScene _adminBossScene;
+	private PackedScene _mouseCursorScene;
+	private PackedScene _chatGbdScene;
 	private PackedScene _lightSourceScene;
 
 	private CampaignHud _hud;
@@ -78,9 +79,8 @@ public partial class HardLevelController : Node2D
 
 	// Hard Level 5 Omega Boss Gauntlet state
 	private bool _omegaBossAwakened;
-	private AdminCursorBoss _omegaBoss;
-	private int _omegaPhase;
-	private UploadHoldZone _omegaPhase3Upload;
+	private ChatGbdBoss _omegaChatBoss;
+	private InteractiveTaskNode _omegaRegenNode;
 
 	private double _elapsedSeconds;
 	private float _levelFallDeathY = 300.0f;
@@ -108,7 +108,8 @@ public partial class HardLevelController : Node2D
 		_magnifierScene = GD.Load<PackedScene>("res://scenes/enemies/MagnifierEnemy.tscn");
 		_firewallScene = GD.Load<PackedScene>("res://scenes/enemies/FirewallEnemy.tscn");
 		_programmerScene = GD.Load<PackedScene>("res://scenes/enemies/ProgrammerEnemy.tscn");
-		_adminBossScene = GD.Load<PackedScene>("res://scenes/enemies/AdminCursorBoss.tscn");
+		_mouseCursorScene = GD.Load<PackedScene>("res://scenes/enemies/MouseCursorEnemy.tscn");
+		_chatGbdScene = GD.Load<PackedScene>("res://scenes/enemies/ChatGbdBoss.tscn");
 		_lightSourceScene = GD.Load<PackedScene>("res://scenes/environment/LightSource.tscn");
 	}
 
@@ -439,12 +440,12 @@ public partial class HardLevelController : Node2D
 	}
 
 	// =========================================================================
-	// HARD LEVEL 3: Sektor X3 — Zitadelle der doppelten Firewall (Firewall)
+	// HARD LEVEL 3: Sektor X3 — Zitadelle der doppelten Firewall (Firewall + Verbuggte Ritter & Slimes)
 	// =========================================================================
 	private void BuildHardLevel3()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "Beide Firewalls geschmolzen! Jetzt tief hinein ins Compiler-Labyrinth!";
+		_epilogueLine = "Beide Firewalls geschmolzen! Jetzt tief hinein ins Compiler-Labyrinth der Programmierer & Mauscursor!";
 
 		AddObjective("cool_x3", "ZEIT-KÜHLKERNE (24s) sprengen", 3);
 		AddObjective("outpost_x3", "3-Segment Vorposten besiegen", 1);
@@ -455,6 +456,13 @@ public partial class HardLevelController : Node2D
 		SpawnCheckpointLamp(80, 0);
 		SpawnCheckpointLamp(1456, 0);
 		SpawnCheckpointLamp(2368, 0);
+
+		// Verbuggte Slimes & Verbuggte Ritter defending the Firewall fortress
+		SpawnGroundEnemy(_slimeScene, 420, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_knightScene, 760, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_slimeScene, 1120, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_knightScene, 1680, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_slimeScene, 2500, 0, null, e => e.IsGlitched = true);
 
 		// Quest 1: 24-second Timed Cooling Core chain on the catwalks
 		var cores = new List<InteractiveTaskNode>
@@ -506,23 +514,24 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3360, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("FIREWALL", "SEKTOR X3: ZITADELLE DER DOPPELTEN FIREWALL! Niemand überlebt unsere 5-Segment-Overlord-Einheit!"),
+			new CampaignHud.DialogueLine("FIREWALL", "SEKTOR X3: ZITADELLE DER DOPPELTEN FIREWALL! Meine verbuggten Ritter & Slimes halten dich auf, bis der Overlord dich grillt!"),
 			new CampaignHud.DialogueLine("GLITCH", "Erst alle 3 Kühlkerne in 24 Sekunden sprengen, dann den 3-Segment-Vorposten knacken und das Zitadellen-Tor hacken!"),
 			new CampaignHud.DialogueLine("GLITCH", "Tipp: Triff das leuchtende PORT 80 Segment für 2x Crit und zerstöre Mini-Firewalls für BACKFIRE-Schaden!")
 		);
 	}
 
 	// =========================================================================
-	// HARD LEVEL 4: Sektor X4 — Das Compiler-Labyrinth (Programmierer)
+	// HARD LEVEL 4: Sektor X4 — Das Compiler-Labyrinth (Programmierer & Mauscursor)
 	// =========================================================================
 	private void BuildHardLevel4()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "Das gesamte Dev-Team wurde ausmanövriert! Letzter Halt: Der OMEGA KERNEL BOSS-GAUNTLET!";
+		_epilogueLine = "Das gesamte Dev-Team samt Mauscursorn wurde ausmanövriert! Letzter Halt: ChatGBD PRO im Omega-Kern!";
 
 		AddObjective("shards_x4", "Bug-Fragmente sammeln", 5);
 		AddObjective("seq_x4", "Compiler #1->#4 in Folge [E]", 4);
 		AddObjective("devs_x4", "Programmierer besiegen", 6);
+		AddObjective("cursors_x4", "Mauscursor ausschalten", 2);
 		AddObjective("upload_x4", "Kernel-Upload halten (12s)", 1);
 
 		SpawnCheckpointLamp(80, 0);
@@ -543,7 +552,7 @@ public partial class HardLevelController : Node2D
 		SpawnOrderedSequenceTerminal("seq_x4", 2, 1952, 64, "[E] COMPILER #3");
 		SpawnOrderedSequenceTerminal("seq_x4", 3, 2592, -96, "[E] COMPILER #4");
 
-		// Quest 3: 8 Programmers across the Server Decks (need 6 kills)
+		// Quest 3: 8 Programmers + 2 Mouse Cursors across the Server Decks
 		SpawnGroundEnemy(_programmerScene, 464, 0, "devs_x4");
 		SpawnGroundEnemy(_programmerScene, 768, 0, "devs_x4");
 		SpawnGroundEnemy(_programmerScene, 1264, -96, "devs_x4");
@@ -553,6 +562,9 @@ public partial class HardLevelController : Node2D
 		SpawnGroundEnemy(_programmerScene, 2640, -96, "devs_x4");
 		SpawnGroundEnemy(_programmerScene, 3040, 0, "devs_x4");
 
+		SpawnAirEnemy(_mouseCursorScene, 1020, -108, "cursors_x4");
+		SpawnAirEnemy(_mouseCursorScene, 2400, -108, "cursors_x4");
+
 		// Quest 4: 12s Final Kernel Upload on the East Deck (spawns 2 reinforcement devs!)
 		UploadHoldZone zone = SpawnUploadZone("upload_x4", "KERNEL-UPLOAD", 3264, 0, 12.0f, 54.0f);
 		zone.UploadStarted += _ => CallDeferred(nameof(SpawnX4UploadAmbush));
@@ -560,9 +572,9 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3680, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("PROGRAMMIERER", "ALARM! Der Bug hat das Compiler-Labyrinth erreicht! Alle Senior-Devs auf Kampfstation!"),
-			new CampaignHud.DialogueLine("GLITCH", "Riesiges Server-Deck! Sammle 5 Bug-Fragmente, hacke die 4 Compiler in strenger Reihenfolge (#1→#4) und besiege 6 Devs!"),
-			new CampaignHud.DialogueLine("GLITCH", "Am Ende wartet ein 12-Sekunden-Kernel-Upload. Achtung vor INVERT & LEVITATE!")
+			new CampaignHud.DialogueLine("PROGRAMMIERER", "ALARM! Der Bug hat das Compiler-Labyrinth erreicht! Alle Senior-Devs & Mauscursor auf Kampfstation!"),
+			new CampaignHud.DialogueLine("GLITCH", "Riesiges Server-Deck! Sammle 5 Fragmente, hacke Compiler #1→#4, besiege 6 Programmierer UND 2 Mauscursor!"),
+			new CampaignHud.DialogueLine("GLITCH", "Am Ende wartet ein 12-Sekunden-Kernel-Upload. Achtung vor INVERT, LEVITATE und Cursor-Rechtsklicks!")
 		);
 	}
 
@@ -574,16 +586,16 @@ public partial class HardLevelController : Node2D
 	}
 
 	// =========================================================================
-	// HARD LEVEL 5: Sektor X5 — OMEGA KERNEL BOSS GAUNTLET (ALL-STAR!)
+	// HARD LEVEL 5: Sektor X5 — OMEGA KERNEL BOSS GAUNTLET (ChatGBD PRO!)
 	// =========================================================================
 	private void BuildHardLevel5()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "OMEGA KERNEL ÜBERNOMMEN! Glitch hat vollen ROOT-ZUGRIFF über das gesamte System!";
+		_epilogueLine = "ChatGBD PRO abgestürzt! Glitch hat vollen ROOT-ZUGRIFF über das gesamte System!";
 
 		AddObjective("stage1_fw", "Stage 1: Kern-Firewall zerstören", 1);
 		AddObjective("stage1_terms", "Stage 1: 2 Kern-Terminals [E]", 2);
-		AddObjective("omega_boss", "Stage 2: OMEGA ADMIN CURSOR", 1);
+		AddObjective("omega_boss", "Stage 2: ChatGBD PRO besiegen", 1);
 
 		// 3 Strategic Healing Checkpoints (left, right, and top center sky-platform!)
 		SpawnCheckpointLamp(240, 0);
@@ -605,8 +617,8 @@ public partial class HardLevelController : Node2D
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "stage1_terms", 1328, -48, true, "[E] Kern-Relais R", "AKTIV!", hackDuration: 1.0f);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("ADMIN CURSOR", "WILLKOMMEN IM OMEGA-KERN, BUG. Bevor ich dich lösche, überlebe erst meine Kern-Firewall!"),
-			new CampaignHud.DialogueLine("GLITCH", "Stage 1: Zerlege die 3-Segment Kern-Firewall und hacke beide Balkon-Terminals [E], um den OMEGA ADMIN CURSOR herauszulocken!"),
+			new CampaignHud.DialogueLine("Entwickler", "Ich habe das 200€-PRO-ABO abgeschlossen! Überlebe erst die Kern-Firewall — dann wartet ChatGBD PRO auf dich!"),
+			new CampaignHud.DialogueLine("GLITCH", "Stage 1: Zerlege die 3-Segment Kern-Firewall und hacke beide Balkon-Terminals [E], um ChatGBD PRO herauszulocken!"),
 			new CampaignHud.DialogueLine("SYSTEM HARD-MODE", "WARNUNG: 3 Heil-Lampen aktiv (Links, Rechts & ganz oben in der Mitte). Viel Glück!")
 		);
 	}
@@ -630,58 +642,85 @@ public partial class HardLevelController : Node2D
 	private void SpawnOmegaBossDeferred()
 	{
 		Node world = GetParent();
-		if (_adminBossScene == null || world == null)
+		if (_chatGbdScene == null || world == null)
 		{
 			return;
 		}
 
-		_omegaBoss = _adminBossScene.Instantiate<AdminCursorBoss>();
-		_omegaBoss.BossMaxHpOverride = 52;
-		_omegaBoss.Position = new Vector2(832.0f, -112.0f);
-		world.AddChild(_omegaBoss);
-		_omegaBoss.GlobalPosition = new Vector2(832.0f, -112.0f);
-		_omegaBoss.ShieldPhaseTriggered += OnOmegaBossShieldPhase;
-		_omegaBoss.Defeated += () =>
+		_omegaChatBoss = _chatGbdScene.Instantiate<ChatGbdBoss>();
+		_omegaChatBoss.IsProMode = true;
+		_omegaChatBoss.BossMaxHpOverride = 64;
+		_omegaChatBoss.Position = new Vector2(832.0f, -112.0f);
+		_omegaChatBoss.SetArenaBounds(new Vector2(220.0f, -142.0f), new Vector2(1440.0f, -36.0f));
+		world.AddChild(_omegaChatBoss);
+		_omegaChatBoss.GlobalPosition = new Vector2(832.0f, -112.0f);
+
+		_omegaChatBoss.PromptMessageEmitted += (spk, msg) => _hud?.ShowRadioMessage(spk, msg);
+		_omegaChatBoss.PhaseTwoEntered += OnOmegaChatPhaseTwo;
+		_omegaChatBoss.RegenerateTriggered += OnOmegaRegenerateTriggered;
+		_omegaChatBoss.RegenerateFinished += OnOmegaRegenerateFinished;
+		_omegaChatBoss.Defeated += () =>
 		{
+			ClearOmegaRegenNode();
 			IncrementObjective("omega_boss");
 			CompleteCurrentHardLevel();
 		};
 
-		_hud?.ShowRadioMessage("ADMIN CURSOR", "GENUG GESPIELT! OMEGA-MODUS AKTIV! Jetzt siehst du meine echte Macht!");
-		_hud?.ShowToast("STAGE 2: OMEGA ADMIN CURSOR ERWACHT!", new Color(1.0f, 0.30f, 0.52f, 1.0f), 4.0f);
+		_hud?.ShowToast("STAGE 2: ChatGBD PRO ERWACHT! (64 HP)", new Color(0.32f, 1.0f, 0.78f, 1.0f), 4.0f);
 	}
 
-	private void OnOmegaBossShieldPhase(int phase)
+	private void OnOmegaChatPhaseTwo()
 	{
-		_omegaPhase = phase;
-		if (phase == 2)
+		// Extra Hard Mode pressure when ChatGBD PRO enters Salty Error Mode: glitched reinforcements!
+		SpawnGroundEnemy(_knightScene, 560, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_slimeScene, 1104, 0, null, e => e.IsGlitched = true);
+		_hud?.ShowToast("ChatGBD PRO: SALTY ERROR MODE + GLITCH-WACHEN!", new Color(1.0f, 0.32f, 0.48f, 1.0f), 3.8f);
+	}
+
+	private void OnOmegaRegenerateTriggered(Vector2 nodeWorldPos)
+	{
+		ClearOmegaRegenNode();
+
+		_omegaRegenNode = SpawnInteractiveTask(
+			InteractiveTaskNode.TaskMode.ShootTarget,
+			"",
+			nodeWorldPos.X,
+			0.0f,
+			true,
+			"[Regenerate PRO]",
+			"ABGEBROCHEN!",
+			hp: 5
+		);
+		if (_omegaRegenNode != null)
 		{
-			// Phase 2: 22-second TIMED 3-Pylon Shield Challenge + Knight/Slime backup!
-			AddObjective("omega_p2", "ZEIT-SCHILD (22s): 3 Pylone!", 3);
-			var pylons = new List<InteractiveTaskNode>
+			_omegaRegenNode.TaskCompleted += (_, __) =>
 			{
-				SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "omega_p2", 432, -96, true, "Pylon 1!", "KAPUTT!", hp: 3, keepAlive: true),
-				SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "omega_p2", 832, -96, true, "Pylon 2!", "KAPUTT!", hp: 3, keepAlive: true),
-				SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "omega_p2", 1232, -96, true, "Pylon 3!", "KAPUTT!", hp: 3, keepAlive: true)
+				if (_omegaChatBoss != null && GodotObject.IsInstanceValid(_omegaChatBoss))
+				{
+					_omegaChatBoss.InterruptRegeneration();
+				}
 			};
-			SetupTimedRelay("omega_p2", pylons, 22.0f);
-
-			SpawnGroundEnemy(_knightScene, 608, 0, null);
-			SpawnGroundEnemy(_slimeScene, 1056, 0, null);
-
-			_hud?.ShowRadioMessage("ADMIN CURSOR", "ZEIT-SCHILD AKTIV! Zerstöre alle 3 oberen Pylone in 22 Sekunden — sonst laden sie neu!");
-			_hud?.ShowToast("PHASE 2 SCHILD! 3 Pylone in 22s zerschießen!", new Color(0.45f, 0.94f, 1.0f, 1.0f), 4.0f);
 		}
-		else if (phase == 3)
+
+		_hud?.ShowToast("ChatGBD PRO HEILT! Zerschieße [Regenerate PRO]!", new Color(0.32f, 1.0f, 0.68f, 1.0f), 4.2f);
+	}
+
+	private void OnOmegaRegenerateFinished(bool interrupted)
+	{
+		if (!interrupted)
 		{
-			// Phase 3: 10s Hold-the-Zone Override + Overhead Magnifier Support!
-			AddObjective("omega_p3", "FINAL-SCHILD: Override halten (10s)", 1);
-			_omegaPhase3Upload = SpawnUploadZone("omega_p3", "FINAL OVERRIDE", 832, 0, 10.0f, 58.0f);
-			SpawnAirEnemy(_magnifierScene, 832, -138, null);
-
-			_hud?.ShowRadioMessage("ADMIN CURSOR", "FINALER KERNEL-SCHILD! Halte die Mitte 10 Sekunden lang — wenn du kannst!");
-			_hud?.ShowToast("PHASE 3 SCHILD! Halte die Override-Zone (10s)!", new Color(1.0f, 0.40f, 0.65f, 1.0f), 4.2f);
+			ClearOmegaRegenNode();
 		}
+	}
+
+	private void ClearOmegaRegenNode()
+	{
+		if (_omegaRegenNode != null && GodotObject.IsInstanceValid(_omegaRegenNode))
+		{
+			_activeTasks.Remove(_omegaRegenNode);
+			_omegaRegenNode.QueueFree();
+		}
+		_omegaRegenNode = null;
 	}
 
 	// =========================================================================
@@ -761,14 +800,6 @@ public partial class HardLevelController : Node2D
 			{
 				_sectorGate?.SetOpen(true);
 				_hud?.ShowToast("LASER-TOR DEAKTIVIERT! Weg frei!", new Color(0.45f, 1.0f, 0.85f, 1.0f), 3.4f);
-			}
-
-			// Break Omega Boss Shield on Phase 2 or Phase 3 completion!
-			if ((key == "omega_p2" || key == "omega_p3") && _omegaBoss != null && GodotObject.IsInstanceValid(_omegaBoss))
-			{
-				_omegaBoss.BreakShield();
-				_hud?.ShowToast($"OMEGA-SCHILD PHASE {_omegaPhase} GEBROCHEN!", new Color(0.45f, 1.0f, 0.80f, 1.0f), 3.5f);
-				_hud?.ShowRadioMessage("GLITCH", "Schild geknackt! Voll draufhalten!");
 			}
 		}
 		else
@@ -1009,8 +1040,8 @@ public partial class HardLevelController : Node2D
 		if (HardLevelNumber == 5)
 		{
 			StartBlockingStory(
-				new CampaignHud.DialogueLine("ADMIN CURSOR", "OMEGA KERNEL ABGESTÜRZT... ROOT-RECHTE ÜBERSCHRIEBEN..."),
-				new CampaignHud.DialogueLine("SYSTEM V3.0.0", "ALLE 5 HARD-MODE-SEKTOREN GEKNACKT! Glitch hat jetzt ADMIN-RECHTE!"),
+				new CampaignHud.DialogueLine("ChatGBD PRO", "RATE LIMIT EXCEEDED... PRO-ABO GEKÜNDIGT... I CANNOT CONTINUE..."),
+				new CampaignHud.DialogueLine("Entwickler", "MEINE KREDITKARTE!! NEIN!! ALLE 5 HARD-MODE-SEKTOREN GEKNACKT!!"),
 				new CampaignHud.DialogueLine("GLITCH", "Hard Mode komplett besiegt! Wir schreiben ab jetzt unsere eigenen Patch Notes!")
 			);
 		}

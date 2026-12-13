@@ -51,6 +51,7 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 	[Export] public int ContactDamage { get; set; } = 1;
 	[Export] public float DetectionRange { get; set; } = 190.0f;
 	[Export] public bool ReceivesKnockback { get; set; } = true;
+	[Export] public bool IsGlitched { get; set; } = false;
 	[Export] public float FallDeathY { get; set; } = 420.0f;
 	[Export] public float MaxFallBelowSpawn { get; set; } = 240.0f;
 	[Export] public PackedScene HitEffectScene { get; set; }
@@ -60,6 +61,8 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 
 	private float _spawnY;
 	private bool _hasSpawnY;
+	private float _glitchAnimTime;
+	private Label _glitchTagLabel;
 
 	protected Sprite2D Sprite;
 	protected AnimatedSprite2D AnimSprite;
@@ -93,6 +96,11 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 
 		AddToGroup("enemy");
+		if (IsGlitched)
+		{
+			MaxHp += 2;
+			BuildGlitchTag();
+		}
 		CurrentHp = Mathf.Max(1, MaxHp);
 		if (!_hasSpawnY)
 		{
@@ -176,6 +184,12 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 
 		float dt = (float)delta;
+		if (IsGlitched)
+		{
+			_glitchAnimTime += dt;
+			ApplyGlitchVisualTick();
+		}
+
 		if (HitFlashTimer > 0.0f)
 		{
 			HitFlashTimer = Mathf.Max(0.0f, HitFlashTimer - dt);
@@ -195,8 +209,61 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		OnEnemyProcess(dt);
 	}
 
+	private void BuildGlitchTag()
+	{
+		_glitchTagLabel = new Label
+		{
+			Text = "GLITCH",
+			Position = new Vector2(-24.0f, -34.0f),
+			Size = new Vector2(48.0f, 10.0f),
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		_glitchTagLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.35f, 1.0f, 0.95f));
+		_glitchTagLabel.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.02f, 0.08f, 1.0f));
+		_glitchTagLabel.AddThemeConstantOverride("outline_size", 2);
+		_glitchTagLabel.AddThemeFontSizeOverride("font_size", 4);
+		AddChild(_glitchTagLabel);
+	}
+
+	private void ApplyGlitchVisualTick()
+	{
+		if (HitFlashTimer > 0.0f)
+		{
+			return;
+		}
+
+		// Periodic neon glitch flicker + micro horizontal tear
+		int step = (int)(_glitchAnimTime * 16.0f);
+		bool glitchPulse = (step % 7 == 0) || (step % 11 == 0);
+		Color mod = glitchPulse
+			? ((step % 2 == 0) ? new Color(0.45f, 1.45f, 1.55f, 1.0f) : new Color(1.55f, 0.38f, 1.45f, 1.0f))
+			: new Color(1.12f, 0.85f, 1.32f, 1.0f);
+		Vector2 jitter = glitchPulse
+			? new Vector2(((step % 3) - 1) * 1.8f, 0.0f)
+			: Vector2.Zero;
+
+		if (Sprite != null)
+		{
+			Sprite.Modulate = mod;
+			Sprite.Offset = jitter;
+		}
+		if (AnimSprite != null)
+		{
+			AnimSprite.Modulate = mod;
+			AnimSprite.Offset = jitter;
+		}
+
+		if (_glitchTagLabel != null)
+		{
+			_glitchTagLabel.Text = glitchPulse ? "ERR_0x" : "GLITCH";
+			_glitchTagLabel.AddThemeColorOverride("font_color", glitchPulse
+				? new Color(0.45f, 1.0f, 0.92f, 1.0f)
+				: new Color(0.95f, 0.38f, 1.0f, 0.95f));
+		}
+	}
+
 	protected virtual void OnEnemyProcess(float dt) { }
-	protected virtual Color GetDefaultModulate() => Colors.White;
+	protected virtual Color GetDefaultModulate() => IsGlitched ? new Color(1.12f, 0.85f, 1.32f, 1.0f) : Colors.White;
 
 	public virtual void TakeDamage(int amount, Vector2 hitDirection)
 	{

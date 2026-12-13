@@ -57,6 +57,13 @@ public partial class KnightEnemy : EnemyBase
 
 	protected override void OnEnemyReady()
 	{
+		if (IsGlitched)
+		{
+			PatrolSpeed *= 1.15f;
+			ChaseSpeed *= 1.18f;
+			RecoverDuration *= 0.85f;
+		}
+
 		_floorRay = GetNodeOrNull<RayCast2D>("FloorRay");
 		_swordHitbox = GetNodeOrNull<Area2D>("SwordHitbox");
 

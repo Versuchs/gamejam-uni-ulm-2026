@@ -28,7 +28,8 @@ public partial class LevelCampaignController : Node2D
 	private PackedScene _magnifierScene;
 	private PackedScene _firewallScene;
 	private PackedScene _programmerScene;
-	private PackedScene _adminBossScene;
+	private PackedScene _mouseCursorScene;
+	private PackedScene _chatGbdScene;
 	private PackedScene _lightSourceScene;
 
 	private CampaignHud _hud;
@@ -41,9 +42,8 @@ public partial class LevelCampaignController : Node2D
 	private readonly List<InteractiveTaskNode> _activeTasks = new();
 	private readonly HashSet<Node> _activatedCheckpoints = new();
 
-	private AdminCursorBoss _finalBoss;
-	private int _activeShieldTasksRemaining;
-	private int _currentShieldPhase;
+	private ChatGbdBoss _chatBoss;
+	private InteractiveTaskNode _activeRegenNode;
 
 	private double _elapsedSeconds;
 	private float _levelFallDeathY = 360.0f;
@@ -72,7 +72,8 @@ public partial class LevelCampaignController : Node2D
 		_magnifierScene = GD.Load<PackedScene>("res://scenes/enemies/MagnifierEnemy.tscn");
 		_firewallScene = GD.Load<PackedScene>("res://scenes/enemies/FirewallEnemy.tscn");
 		_programmerScene = GD.Load<PackedScene>("res://scenes/enemies/ProgrammerEnemy.tscn");
-		_adminBossScene = GD.Load<PackedScene>("res://scenes/enemies/AdminCursorBoss.tscn");
+		_mouseCursorScene = GD.Load<PackedScene>("res://scenes/enemies/MouseCursorEnemy.tscn");
+		_chatGbdScene = GD.Load<PackedScene>("res://scenes/enemies/ChatGbdBoss.tscn");
 		_lightSourceScene = GD.Load<PackedScene>("res://scenes/environment/LightSource.tscn");
 	}
 
@@ -279,12 +280,12 @@ public partial class LevelCampaignController : Node2D
 	}
 
 	// =========================================================================
-	// LEVEL 3: Firewall — "Sektor 03: Die Firewall-Festung"
+	// LEVEL 3: Firewall + Verbuggte Ritter & Slimes — "Sektor 03: Die Firewall-Festung"
 	// =========================================================================
 	private void BuildLevel3()
 	{
 		ConfigurePlayerBounds(fallDeathY: 310.0f);
-		_epilogueLine = "Die Haupt-Firewall ist durchgebrannt! Der Weg hoch in die Code-Wolken der Programmierer ist frei!";
+		_epilogueLine = "Die Haupt-Firewall ist durchgebrannt! Der Weg hoch in die Code-Wolken der Programmierer & Mauscursor ist frei!";
 
 		AddObjective("cores", "Firewall-Kühlkerne sprengen", 3);
 		AddObjective("firewall_boss", "Haupt-Firewall zerstören", 1);
@@ -294,6 +295,13 @@ public partial class LevelCampaignController : Node2D
 		SpawnCheckpointLamp(1380, 0);
 		SpawnCheckpointLamp(2464, 32);
 		SpawnCheckpointLamp(3180, 32);
+
+		// Verbuggte Slimes & Verbuggte Ritter guarding the Firewall approaches!
+		SpawnGroundEnemy(_slimeScene, 520, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_knightScene, 980, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_slimeScene, 1220, 0, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_knightScene, 2240, 32, null, e => e.IsGlitched = true);
+		SpawnGroundEnemy(_slimeScene, 2600, 32, null, e => e.IsGlitched = true);
 
 		// Mid-level 2-Segment Firewall Outpost (configured before AddChild so HP/Segments initialize cleanly!)
 		SpawnGroundEnemy(_firewallScene, 1820, 0, null, enemy =>
@@ -329,23 +337,24 @@ public partial class LevelCampaignController : Node2D
 		SpawnExitPortal(3740, 32);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("FIREWALL", "ZUGRIFF VERWEIGERT! Sektor 03 ist streng gesichert. Kein Bug passiert diese Brücke!"),
-			new CampaignHud.DialogueLine("GLITCH", "Whoa, heiß hier! Erst sprenge ich die 3 Kühlkerne auf dem Weg, dann zerlege ich die Haupt-Firewall am Ende der Festung!")
+			new CampaignHud.DialogueLine("FIREWALL", "ZUGRIFF VERWEIGERT! Sektor 03 ist streng gesichert — selbst die verbuggten Ritter & Slimes stehen unter meinem Befehl!"),
+			new CampaignHud.DialogueLine("GLITCH", "Whoa, heiß hier — und die verbuggten Wachen sind schneller als normal! Erst 3 Kühlkerne sprengen, dann die Haupt-Firewall zerlegen!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 4: Programmierer — "Sektor 04: Die Code-Wolken"
+	// LEVEL 4: Programmierer & Mauscursor — "Sektor 04: Die Code-Wolken"
 	// =========================================================================
 	private void BuildLevel4()
 	{
 		// Level 4 floating islands extend down to Y = 976 -> generous FallDeathY!
 		ConfigurePlayerBounds(fallDeathY: 1120.0f);
-		_epilogueLine = "Alle Patch-Compiler sabotiert! Notfall-Protokoll im System-Kern: Der ADMIN CURSOR erwartet dich!";
+		_epilogueLine = "Alle Patch-Compiler sabotiert! Der verzweifelte Entwickler hat im System-Kern seine letzte Waffe geöffnet: ChatGBD!";
 
 		AddObjective("shards", "Bug-Fragmente sammeln", 3);
 		AddObjective("compilers", "Patch-Compiler hacken [E]", 2);
 		AddObjective("devs", "Programmierer besiegen", 3);
+		AddObjective("cursors", "Mauscursor ausschalten", 1);
 
 		// Checkpoints along the main floating island chain
 		SpawnCheckpointLamp(64, 0);
@@ -362,6 +371,10 @@ public partial class LevelCampaignController : Node2D
 		SpawnGroundEnemy(_programmerScene, 3568, 32, "devs");
 		SpawnGroundEnemy(_programmerScene, 4224, 64, "devs");
 
+		// 2 Mouse Cursors hunting Glitch across the cloud decks
+		SpawnAirEnemy(_mouseCursorScene, 1240, -78, "cursors");
+		SpawnAirEnemy(_mouseCursorScene, 3220, -36, "cursors");
+
 		// 3 Floating Bug-Shard Orbs to collect
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 800, -68, false, "Bug-Fragment", "GESAMMELT!");
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.CollectOrb, "shards", 1768, -52, false, "Bug-Fragment", "GESAMMELT!");
@@ -372,80 +385,106 @@ public partial class LevelCampaignController : Node2D
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "compilers", 3590, 32, true, "[E] Compiler hacken", "SABOTIERT!");
 
 		// Story Trigger mid-level
-		SpawnStoryTrigger(2000, -40, "PROGRAMMIERER", "Er sabotiert unseren Code! Achtung: 'INVERT' dreht seine Steuerung um, 'LEVITATE' lässt ihn schweben!");
+		SpawnStoryTrigger(2000, -40, "PROGRAMMIERER", "Er sabotiert unseren Code! Schickt die Mauscursor — und Achtung vor 'INVERT' & 'LEVITATE'!");
 
 		SpawnExitPortal(4512, 64);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("PROGRAMMIERER", "Hey!! Wer hat diesen Bug in den Production-Branch gemerged?! Sofort patchen!"),
-			new CampaignHud.DialogueLine("GLITCH", "Die Entwickler persönlich! Pass auf ihre Code-Schüsse auf — grüne Bugs heilen sogar aus Versehen, aber rote tun weh!"),
-			new CampaignHud.DialogueLine("GLITCH", "Sammle 3 Bug-Fragmente, hacke 2 Patch-Compiler mit [E] und besiege 3 Programmierer, um den System-Kern zu öffnen!")
+			new CampaignHud.DialogueLine("PROGRAMMIERER", "Hey!! Wer hat diesen Bug in den Production-Branch gemerged?! Mauscursor raus, sofort markieren und löschen!"),
+			new CampaignHud.DialogueLine("GLITCH", "Programmierer UND Mauscursor! Pass auf die roten Code-Schüsse und die Markierungs-Flächen der Cursor auf!"),
+			new CampaignHud.DialogueLine("GLITCH", "Sammle 3 Bug-Fragmente, hacke 2 Patch-Compiler [E], besiege 3 Programmierer und schalte mindestens 1 Mauscursor aus!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 5: FINAL BOSS — "Sektor 05: System-Kern"
+	// LEVEL 5: FINAL BOSS — "Sektor 05: ChatGBD System-Kern"
 	// =========================================================================
 	private void BuildLevel5()
 	{
 		ConfigurePlayerBounds(fallDeathY: 290.0f);
-		_epilogueLine = "Update V1.0.1 wurde abgebrochen! Glitch lebt weiter — als offizielles Feature!";
+		_epilogueLine = "ChatGBD hat sein Token-Limit erreicht! Glitch lebt weiter — als offizielles Feature!";
 
-		AddObjective("admin_boss", "ADMIN CURSOR besiegen", 1);
+		AddObjective("chatgbd_boss", "ChatGBD besiegen", 1);
 
 		// Two flank healing checkpoints so the player can recover between boss phases
 		SpawnCheckpointLamp(352, -16);
 		SpawnCheckpointLamp(992, -16);
 
-		// Spawn Final Boss: Admin Cursor
+		// Spawn Final Boss: ChatGBD ("Generative Bug Destroyer")
 		Node world = GetParent();
-		if (_adminBossScene != null && world != null)
+		if (_chatGbdScene != null && world != null)
 		{
-			_finalBoss = _adminBossScene.Instantiate<AdminCursorBoss>();
-			world.AddChild(_finalBoss);
-			_finalBoss.GlobalPosition = new Vector2(740.0f, -92.0f);
-			_finalBoss.ShieldPhaseTriggered += OnAdminBossShieldPhase;
-			_finalBoss.Defeated += OnFinalBossDefeated;
+			_chatBoss = _chatGbdScene.Instantiate<ChatGbdBoss>();
+			_chatBoss.BossMaxHpOverride = 48;
+			_chatBoss.IsProMode = false;
+			_chatBoss.Position = new Vector2(704.0f, -108.0f);
+			_chatBoss.SetArenaBounds(new Vector2(300.0f, -156.0f), new Vector2(1060.0f, -44.0f));
+			world.AddChild(_chatBoss);
+			_chatBoss.GlobalPosition = new Vector2(704.0f, -108.0f);
+
+			_chatBoss.PromptMessageEmitted += (speaker, text) => _hud?.ShowRadioMessage(speaker, text);
+			_chatBoss.RegenerateTriggered += OnChatGbdRegenerateTriggered;
+			_chatBoss.RegenerateFinished += OnChatGbdRegenerateFinished;
+			_chatBoss.Defeated += OnFinalBossDefeated;
 		}
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("ADMIN CURSOR", "ENDSTATION, BUG. Ich bin der SYSTEM-ADMIN. Ich markiere dich und drücke ENTF!"),
-			new CampaignHud.DialogueLine("GLITCH", "Der Admin Cursor! Er fliegt in meine Laufrichtung voraus — ich muss Haken schlagen und seine Schilde über die Plattformen knacken!"),
-			new CampaignHud.DialogueLine("SYSTEM V1.0.1", "FINALER SYSTEM-SCAN GESTARTET. Viel Glück, Glitch!")
+			new CampaignHud.DialogueLine("Entwickler", "Nichts hat funktioniert... Meine letzte Hoffnung: ChatGBD! Bitte lösch diesen Bug für mich!!"),
+			new CampaignHud.DialogueLine("ChatGBD", "Hallo! Als KI-Bug-Destroyer helfe ich dir gerne dabei, 'Glitch' mit völlig übertriebenen Prompts zu löschen!"),
+			new CampaignHud.DialogueLine("GLITCH", "Der Entwickler promptet live! Immer wenn ChatGBD tippt (...) habe ich ein riesiges Zeitfenster zum Feuern — aber weich seinen gebündelten Prompt-Ringen aus!")
 		);
 	}
 
-	private void OnAdminBossShieldPhase(int phase)
+	private void OnChatGbdRegenerateTriggered(Vector2 nodeWorldPos)
 	{
-		_currentShieldPhase = phase;
-		if (phase == 2)
+		ClearRegenNode();
+
+		_activeRegenNode = SpawnInteractiveTask(
+			InteractiveTaskNode.TaskMode.ShootTarget,
+			"",
+			nodeWorldPos.X,
+			-16.0f,
+			true,
+			"[Regenerate]!",
+			"ABGEBROCHEN!",
+			hp: 4
+		);
+		if (_activeRegenNode != null)
 		{
-			_activeShieldTasksRemaining = 2;
-			AddObjective("shield_p2", "Phase 2: Sicherheits-Pylone zerschießen", 2);
-
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "shield_p2", 384, -64, true, "Schild-Pylon!", "ZERSTÖRT!", hp: 3);
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "shield_p2", 1024, -64, true, "Schild-Pylon!", "ZERSTÖRT!", hp: 3);
-
-			_hud?.ShowRadioMessage("ADMIN CURSOR", "READ-ONLY SCHILD AKTIV! Du kannst mir nichts anhaben — außer du zerstörst meine 2 Pylone auf den Plattformen!");
-			_hud?.ShowToast("SCHILD AKTIV! Zerschieße die 2 Pylone!", new Color(0.45f, 0.94f, 1.0f, 1.0f), 3.8f);
+			_activeRegenNode.TaskCompleted += (_, __) =>
+			{
+				if (_chatBoss != null && GodotObject.IsInstanceValid(_chatBoss))
+				{
+					_chatBoss.InterruptRegeneration();
+				}
+			};
 		}
-		else if (phase == 3)
+
+		_hud?.ShowToast("ChatGBD HEILT! Zerschieße den [Regenerate]-Node!", new Color(0.35f, 1.0f, 0.68f, 1.0f), 4.2f);
+	}
+
+	private void OnChatGbdRegenerateFinished(bool interrupted)
+	{
+		if (!interrupted)
 		{
-			_activeShieldTasksRemaining = 3;
-			AddObjective("shield_p3", "Phase 3: Pylone + Override [E] knacken", 3);
-
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "shield_p3", 464, -112, true, "Schild-Pylon!", "ZERSTÖRT!", hp: 3);
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "shield_p3", 944, -112, true, "Schild-Pylon!", "ZERSTÖRT!", hp: 3);
-			SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "shield_p3", 664, -16, true, "[E] FINAL OVERRIDE", "OVERRIDE AKTIV!", hackDuration: 1.0f);
-
-			_hud?.ShowRadioMessage("ADMIN CURSOR", "GENUG! DELETE *.* INITIIERT! Mein letzter Schild hält ewig!");
-			_hud?.ShowToast("FINALER SCHILD! 2 Pylone + Terminal in der Mitte [E]!", new Color(1.0f, 0.45f, 0.65f, 1.0f), 4.2f);
+			ClearRegenNode();
 		}
+	}
+
+	private void ClearRegenNode()
+	{
+		if (_activeRegenNode != null && GodotObject.IsInstanceValid(_activeRegenNode))
+		{
+			_activeTasks.Remove(_activeRegenNode);
+			_activeRegenNode.QueueFree();
+		}
+		_activeRegenNode = null;
 	}
 
 	private void OnFinalBossDefeated()
 	{
-		IncrementObjective("admin_boss");
+		ClearRegenNode();
+		IncrementObjective("chatgbd_boss");
 		CompleteCurrentLevel();
 	}
 
@@ -494,18 +533,6 @@ public partial class LevelCampaignController : Node2D
 		else
 		{
 			_hud?.ShowToast($"{entry.Label}: {entry.Current}/{entry.Target}", new Color(0.85f, 0.72f, 1.0f, 1.0f), 2.0f);
-		}
-
-		// Handle Level 5 Boss Shield breaking
-		if ((key == "shield_p2" || key == "shield_p3") && _activeShieldTasksRemaining > 0)
-		{
-			_activeShieldTasksRemaining--;
-			if (_activeShieldTasksRemaining <= 0 && _finalBoss != null && GodotObject.IsInstanceValid(_finalBoss))
-			{
-				_finalBoss.BreakShield();
-				_hud?.ShowToast($"PHASE {_currentShieldPhase} SCHILD GEBROCHEN! ANGRIFF!", new Color(0.45f, 1.0f, 0.78f, 1.0f), 3.4f);
-				_hud?.ShowRadioMessage("GLITCH", "Schild geknackt! Jetzt draufhalten!");
-			}
 		}
 
 		CheckPortalUnlock();
@@ -646,7 +673,7 @@ public partial class LevelCampaignController : Node2D
 		};
 	}
 
-	private void SpawnInteractiveTask(
+	private InteractiveTaskNode SpawnInteractiveTask(
 		InteractiveTaskNode.TaskMode mode,
 		string taskKey,
 		float x,
@@ -660,7 +687,7 @@ public partial class LevelCampaignController : Node2D
 		Node world = GetParent();
 		if (world == null)
 		{
-			return;
+			return null;
 		}
 
 		float y = snapToFloor ? SnapToFloorY(x, hintY) : hintY;
@@ -670,6 +697,7 @@ public partial class LevelCampaignController : Node2D
 		task.GlobalPosition = new Vector2(x, y);
 		task.TaskCompleted += (_, key) => IncrementObjective(key);
 		_activeTasks.Add(task);
+		return task;
 	}
 
 	private void SpawnStoryTrigger(float x, float y, string speaker, string message)
@@ -762,8 +790,8 @@ public partial class LevelCampaignController : Node2D
 		if (LevelNumber == 5)
 		{
 			StartBlockingStory(
-				new CampaignHud.DialogueLine("ADMIN CURSOR", "FATAL ERROR 0xBUG... KERNEL-ZUGRIFF VERLOREN... SYSTEM ÜBERNOMMEN..."),
-				new CampaignHud.DialogueLine("SYSTEM V2.0.0", "Update V1.0.1 ABGEBROCHEN! Anomalie 'Glitch' wurde als permanentes FEATURE eingestuft."),
+				new CampaignHud.DialogueLine("ChatGBD", "I'm sorry, I cannot continue this conversation... [FREE TOKEN LIMIT REACHED]"),
+				new CampaignHud.DialogueLine("Entwickler", "NEIN!! Mein Pro-Abo ist abgelaufen!! Der Bug bleibt im Release!!"),
 				new CampaignHud.DialogueLine("GLITCH", "Haha! 'It's not a bug, it's a feature!' Das System gehört jetzt uns!")
 			);
 		}

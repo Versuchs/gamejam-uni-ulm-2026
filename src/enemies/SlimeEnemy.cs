@@ -22,6 +22,14 @@ public partial class SlimeEnemy : EnemyBase
 
 	protected override void OnEnemyReady()
 	{
+		if (IsGlitched)
+		{
+			JumpHorizontalSpeed *= 1.18f;
+			JumpVerticalSpeed *= 1.08f;
+			JumpCooldown *= 0.78f;
+			JumpWindup *= 0.82f;
+		}
+
 		_jumpCooldownTimer = 0.20f;
 		if (AnimSprite != null && AnimSprite.Visible)
 		{

@@ -15,7 +15,7 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 	[Export] public float AirTurnAcceleration { get; set; } = 950.0f;
 
 	[ExportGroup("Jumping & Gravity")]
-	[Export] public float JumpSpeed { get; set; } = -430.0f;
+	[Export] public float JumpSpeed { get; set; } = -1000.0f;
 	[Export] public float JumpCutMultiplier { get; set; } = 0.5f;
 	[Export] public float CoyoteTime { get; set; } = 0.10f;
 	[Export] public float JumpBufferTime { get; set; } = 0.12f;

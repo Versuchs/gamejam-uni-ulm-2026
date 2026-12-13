@@ -154,7 +154,7 @@ position = Vector2(96, -18)
 
 [node name="LevelEnemyConfig" type="Node" parent="." unique_id=161512929]
 script = ExtResource("9_cfg")
-EnabledMonsters = 16
+EnabledMonsters = 19
 
 [node name="LevelCampaignController" type="Node2D" parent="." unique_id=212042453]
 script = ExtResource("10_camp")
