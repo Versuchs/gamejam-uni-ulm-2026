@@ -448,6 +448,7 @@ public partial class LevelCampaignController : Node2D
 	private void BuildLevel5()
 	{
 		ConfigurePlayerBounds(fallDeathY: 290.0f);
+		_epilogueLine = "The system completely failed to delete the moth. It's not a bug, it's a feature.";
 
 		AddObjective("chatgbd_boss", "Defeat ChatGBD", 1);
 
@@ -784,9 +785,17 @@ public partial class LevelCampaignController : Node2D
 		SetPlayerControlsEnabled(false);
 
 		if (LevelNumber == 5)
-			PlayMusicTrack("res://assets/audio/StartScreen.mp3");
-
-		ShowLevelCompleteOverlay();
+		{
+			StartBlockingStory(
+				new CampaignHud.DialogueLine("ChatGBD", "I'm sorry, I cannot continue this conversation... [DELETION FAILED — TOKEN LIMIT REACHED]"),
+				new CampaignHud.DialogueLine("GAME SYSTEM", "CRITICAL ERROR: Complete failure to delete the moth. Fallback engaged — officially integrating the moth into the game as a feature!"),
+				new CampaignHud.DialogueLine("NARRATOR", "Unable to erase the little moth, the game accepted it forever. It's not a bug, it's a feature.")
+			);
+		}
+		else
+		{
+			ShowLevelCompleteOverlay();
+		}
 	}
 
 	private void ShowLevelCompleteOverlay()
