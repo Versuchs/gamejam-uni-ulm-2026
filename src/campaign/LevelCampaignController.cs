@@ -46,6 +46,7 @@ public partial class LevelCampaignController : Node2D
 	private AudioStreamPlayer _musicPlayer;
 
 	private double _elapsedSeconds;
+	private int _deathCount;
 	private float _levelFallDeathY = 360.0f;
 	private bool _levelCleared;
 	private bool _portalUnlockedToastShown;
@@ -228,24 +229,25 @@ public partial class LevelCampaignController : Node2D
 
 	private void OnPlayerDied()
 	{
-		_hud?.ShowToast("Patch V1.0.1 deleted you... Respawning at Checkpoint!", new Color(1.0f, 0.45f, 0.55f, 1.0f), 2.2f);
+		_deathCount++;
+		_hud?.ShowToast($"Deletion attempt! (Deaths: {_deathCount}) Respawning at Checkpoint...", new Color(1.0f, 0.45f, 0.55f, 1.0f), 2.2f);
 	}
 
 	private void OnPlayerRespawned(Vector2 pos)
 	{
-		_hud?.ShowToast("Glitch restored!", new Color(0.75f, 0.52f, 1.0f, 1.0f), 1.8f);
+		_hud?.ShowToast("Unfinished moth restored!", new Color(0.75f, 0.52f, 1.0f, 1.0f), 1.8f);
 	}
 
 	// =========================================================================
-	// LEVEL 1: Slimes & Knights — "Sector 01: Cache Woods"
+	// LEVEL 1: Slimes & Knights — "Act 01: Fantasy Woods"
 	// =========================================================================
 	private void BuildLevel1()
 	{
 		ConfigurePlayerBounds(fallDeathY: 260.0f);
-		_epilogueLine = "Sector 01 corrupted! The system is alerting the Debug Magnifiers in Sector 02.";
+		_epilogueLine = "The game has noticed the moth! Reality begins to corrupt as Debuggers awaken in the cliffs ahead.";
 
 		AddObjective("terminals", "Hack Cache Terminals [E]", 3);
-		AddObjective("knights", "Defeat Antivirus Knights", 2);
+		AddObjective("knights", "Defeat Fantasy Knights", 2);
 
 		// Healing Checkpoint Lamps across the 3900 px forest
 		SpawnCheckpointLamp(1024, -16);
@@ -268,26 +270,26 @@ public partial class LevelCampaignController : Node2D
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 2360, -32, true, "[E] Hack Cache", "CACHE HACKED!");
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "terminals", 3408, -16, true, "[E] Hack Cache", "CACHE HACKED!");
 
-		// Story Trigger near first Knight
-		SpawnStoryTrigger(860, -40, "GLITCH", "Watch out: Antivirus Knights! Their shields block frontal shots — hit them 3 times to Guard Break, or jump behind them!");
+		// Story Trigger near first Knight — the game first starts noticing the unfinished moth!
+		SpawnStoryTrigger(860, -40, "GAME SYSTEM", "[ANOMALY] Unfinished moth entity spotted in Fantasy Woods... Wait — who left this in the final game?! Tip: 3 hits break a Knight's shield!");
 
 		// Exit Portal at right end plateau
 		SpawnExitPortal(3888, -16);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("SYSTEM V1.0.1", "Update started: Rogue bug 'Glitch' detected in Cache Woods. Initiating deletion."),
-			new CampaignHud.DialogueLine("GLITCH", "Another patch?! Not on my watch! Controls: [A/D] Move, [W/Space] Jump, [Arrow Keys] Shoot."),
-			new CampaignHud.DialogueLine("GLITCH", "I'll hack 3 Cache Terminals with [E], take down 2 Knights, and escape through the Exit Portal on the right! Lamps heal & save.")
+			new CampaignHud.DialogueLine("NARRATOR", "In an ordinary fantasy game world, a small unfinished moth exists — a leftover from development that somehow made it into the final game."),
+			new CampaignHud.DialogueLine("MOTH", "Everything looks like a normal fantasy forest, yet I was never supposed to be here... Controls: [A/D] Move, [W/Space] Jump, [Arrow Keys] Shoot."),
+			new CampaignHud.DialogueLine("MOTH", "Let's explore, unlock 3 Cache Terminals with [E], get past 2 Knights, and open the portal ahead! Lamps heal & save.")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 2: Knights & Magnifiers — "Sector 02: Diagnostic Cliffs"
+	// LEVEL 2: Knights & Magnifiers — "Act 02: Corrupted Cliffs"
 	// =========================================================================
 	private void BuildLevel2()
 	{
 		ConfigurePlayerBounds(fallDeathY: 310.0f);
-		_epilogueLine = "The Debug Magnifiers are blind! Ahead lies the FIREWALL FORTRESS blocking the way to the Programmers.";
+		_epilogueLine = "The Debuggers failed to delete you! Corruption deepens as massive Firewalls lock down the next area.";
 
 		AddObjective("crystals", "Destroy Diagnostic Crystals", 3);
 		AddObjective("magnifiers", "Eliminate Debug Magnifiers", 2);
@@ -315,24 +317,24 @@ public partial class LevelCampaignController : Node2D
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.ShootTarget, "crystals", 3560, 0, true, "Shoot Crystal!", "SHATTERED!", hp: 3);
 
 		// Story Triggers
-		SpawnStoryTrigger(740, -40, "GLITCH", "A Debug Magnifier! Jump over its laser beam or shoot it while it charges for 2x CRACKED LENS crit damage!");
-		SpawnStoryTrigger(3280, -30, "SYSTEM V1.0.1", "Alert: Final diagnostic station before the Firewall. All units to maximum output!");
+		SpawnStoryTrigger(740, -40, "MOTH", "A Debugger Magnifier scanning for bugs! Jump over its beam — or shoot it while it charges for 2x CRACKED LENS crit damage!");
+		SpawnStoryTrigger(3280, -30, "GAME SYSTEM", "Debuggers failing to eliminate the intruder! Escalating defenses — raising the Firewalls ahead!");
 
 		SpawnExitPortal(3940, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("SYSTEM V1.0.1", "Sector 02 active: Debug Magnifiers and Knight Guards are scanning the cliffs for the bug."),
-			new CampaignHud.DialogueLine("GLITCH", "Shoot all 3 Diagnostic Crystals with the arrow keys and take out at least 2 Magnifiers to open the Exit Portal!")
+			new CampaignHud.DialogueLine("GAME SYSTEM", "WARNING: Unwanted moth entity confirmed! Corruption spreading across the fantasy world. Deploying Debuggers to erase the bug."),
+			new CampaignHud.DialogueLine("MOTH", "The game is aware of me now and the world is starting to corrupt! Shatter 3 Diagnostic Crystals and defeat 2 Debuggers to unlock the portal!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 3: Firewall + Glitched Knights & Slimes — "Sector 03: Firewall Fortress"
+	// LEVEL 3: Firewall + Glitched Knights & Slimes — "Act 03: Firewall Fortress"
 	// =========================================================================
 	private void BuildLevel3()
 	{
 		ConfigurePlayerBounds(fallDeathY: 310.0f);
-		_epilogueLine = "The Main Firewall burned out! The path up to the Code Clouds of the Programmers & Mouse Cursors is open!";
+		_epilogueLine = "The Main Firewall burned out! With automated defenses broken, the Developers themselves step into the game.";
 
 		AddObjective("cores", "Destroy Cooling Cores", 3);
 		AddObjective("firewall_boss", "Destroy Main Firewall", 1);
@@ -379,24 +381,24 @@ public partial class LevelCampaignController : Node2D
 
 		// Story Triggers
 		SpawnStoryTrigger(1620, -20, "FIREWALL", "OUTPOST ACTIVE! Jump over the flame waves and destroy my mini-turrets!");
-		SpawnStoryTrigger(3130, 0, "FIREWALL", "MAIN FIREWALL ONLINE! 4 Segments — Fire Rain & Flame Walls engaged!");
+		SpawnStoryTrigger(3130, 0, "FIREWALL", "MAIN FIREWALL ONLINE! 4 Segments of pure deletion — Fire Rain & Flame Walls engaged!");
 
 		SpawnExitPortal(3740, 32);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("FIREWALL", "ACCESS DENIED! Sector 03 is under lockdown — even the Glitched Knights & Slimes obey my command!"),
-			new CampaignHud.DialogueLine("GLITCH", "Whoa, it's hot in here — and those Glitched guards are way faster! First blow up 3 Cooling Cores, then dismantle the Main Firewall!")
+			new CampaignHud.DialogueLine("FIREWALL", "INTRUDER ALERT! World corruption critical — even the fantasy Knights & Slimes are glitched now. My Firewalls will burn this moth away!"),
+			new CampaignHud.DialogueLine("MOTH", "Everything is corrupting faster — I won't let them delete me! Blow up 3 Cooling Cores and break through the Main Firewall!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 4: Programmers & Mouse Cursors — "Sector 04: Code Clouds"
+	// LEVEL 4: Programmers & Mouse Cursors — "Act 04: Developer Clouds"
 	// (2-tier vertical climb: Lower Deck right -> Staircase up -> Sky Deck left!)
 	// =========================================================================
 	private void BuildLevel4()
 	{
 		ConfigurePlayerBounds(fallDeathY: 260.0f);
-		_epilogueLine = "All Patch Compilers sabotaged! In desperation, the Developer just opened their ultimate weapon in the Core: ChatGBD!";
+		_epilogueLine = "Even the Developers couldn't stop you! Ahead lies the game's Central System — guarded by a powerful AI.";
 
 		AddObjective("shards", "Collect Bug Shards", 3);
 		AddObjective("compilers", "Hack Patch Compilers [E]", 2);
@@ -432,25 +434,25 @@ public partial class LevelCampaignController : Node2D
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "compilers", 1440, -576, true, "[E] Hack Compiler", "SABOTAGED!");
 
 		// Story Trigger at the foot of the cloud staircase
-		SpawnStoryTrigger(2100, -10, "PROGRAMMER", "It's climbing to the upper cloud servers! Deploy the Mouse Cursors — watch out for 'invert()' & 'float()'!");
+		SpawnStoryTrigger(2100, -10, "DEVELOPER", "It's climbing straight toward the Central System! Deploy the Mouse Cursors — throw 'invert()' and 'float()' at it!");
 
 		// Exit Portal on the final upper-west summit plateau (X = 512..704, Y = -592)
 		SpawnExitPortal(568, -592);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("PROGRAMMER", "Hey!! Who merged this bug into the production branch?! Cursors out, select and delete it!"),
-			new CampaignHud.DialogueLine("GLITCH", "Programmers AND Mouse Cursors! Climb all the way to the upper Code Clouds and watch out for code debuffs!"),
-			new CampaignHud.DialogueLine("GLITCH", "Collect 3 Bug Shards, hack 2 Patch Compilers [E], defeat 3 Programmers, and take out at least 1 Mouse Cursor!")
+			new CampaignHud.DialogueLine("DEVELOPER", "Debuggers failed, Firewalls failed — we have to stop this unfinished moth ourselves! Grab your laptops and Cursors!"),
+			new CampaignHud.DialogueLine("MOTH", "Now even the developers themselves are trying to erase me! Climb the corrupted Code Clouds toward the game's Central System!"),
+			new CampaignHud.DialogueLine("MOTH", "Collect 3 Bug Shards, sabotage 2 Patch Compilers [E], defeat 3 Developers, and take out a Mouse Cursor!")
 		);
 	}
 
 	// =========================================================================
-	// LEVEL 5: FINAL BOSS — "Sector 05: ChatGBD System Core"
+	// LEVEL 5: FINAL BOSS — "Act 05: Central System Core"
 	// =========================================================================
 	private void BuildLevel5()
 	{
 		ConfigurePlayerBounds(fallDeathY: 290.0f);
-		_epilogueLine = "ChatGBD hit its Free Token Limit! Glitch lives on — as an official Feature!";
+		_epilogueLine = "The system completely failed to delete the moth. It's not a bug, it's a feature.";
 
 		AddObjective("chatgbd_boss", "Defeat ChatGBD", 1);
 
@@ -475,9 +477,9 @@ public partial class LevelCampaignController : Node2D
 		}
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("Developer", "Nothing worked... My last hope: ChatGBD! Please delete this bug for me!!"),
-			new CampaignHud.DialogueLine("ChatGBD", "Hello! As an AI Bug Destroyer, I would be delighted to delete 'Glitch' with massively overengineered prompts!"),
-			new CampaignHud.DialogueLine("GLITCH", "Tips: Pop its Thought Bubbles when it shields & heals! When it types an Ultra Prompt, shoot the Prompt Box—or gamble and rush ChatGBD down!")
+			new CampaignHud.DialogueLine("DEVELOPER", "Nothing worked... The moth reached the Central System! Powerful AI ChatGBD, delete this leftover bug for us!!"),
+			new CampaignHud.DialogueLine("ChatGBD", "Central System AI online. Unfinished moth entity classified as an unwanted bug. Commencing total deletion!"),
+			new CampaignHud.DialogueLine("MOTH", "I won't be deleted! Tip: Pop its Thought Bubbles when it shields & heals, and shoot the Ultra Prompt Box — or gamble and rush ChatGBD down!")
 		);
 	}
 
@@ -563,7 +565,7 @@ public partial class LevelCampaignController : Node2D
 			{
 				_portalUnlockedToastShown = true;
 				_hud?.ShowToast("ALL TASKS COMPLETE! EXIT PORTAL OPEN!", new Color(0.48f, 1.0f, 0.92f, 1.0f), 4.0f);
-				_hud?.ShowRadioMessage("GLITCH", "Done! The Exit Portal is wide open — let's get out of here!");
+				_hud?.ShowRadioMessage("MOTH", "The way forward is unlocked! Let's reach the Exit Portal before deletion catches up!");
 			}
 		}
 	}
@@ -789,9 +791,9 @@ public partial class LevelCampaignController : Node2D
 		if (LevelNumber == 5)
 		{
 			StartBlockingStory(
-				new CampaignHud.DialogueLine("ChatGBD", "I'm sorry, I cannot continue this conversation... [FREE TOKEN LIMIT REACHED]"),
-				new CampaignHud.DialogueLine("Developer", "NOOO!! My Pro subscription expired!! The bug is shipping in the release!!"),
-				new CampaignHud.DialogueLine("GLITCH", "Haha! 'It's not a bug, it's a feature!' The system belongs to us now!")
+				new CampaignHud.DialogueLine("ChatGBD", "I'm sorry, I cannot continue this conversation... [DELETION FAILED — TOKEN LIMIT REACHED]"),
+				new CampaignHud.DialogueLine("GAME SYSTEM", "CRITICAL ERROR: Complete failure to delete the moth. Fallback engaged — officially integrating the moth into the game as a feature!"),
+				new CampaignHud.DialogueLine("NARRATOR", "Unable to erase the little moth, the game accepted it forever. It's not a bug, it's a feature.")
 			);
 		}
 		else
@@ -803,7 +805,7 @@ public partial class LevelCampaignController : Node2D
 	private void ShowLevelCompleteOverlay()
 	{
 		var global = Global.Instance;
-		bool isNewBest = global != null && global.CompleteLevel(LevelNumber, _elapsedSeconds);
+		bool isNewBest = global != null && global.CompleteLevel(LevelNumber, _elapsedSeconds, _deathCount);
 		double? best = global != null && global.LevelTimes.TryGetValue(LevelNumber, out double? val) ? val : _elapsedSeconds;
 
 		_hud?.ShowLevelComplete(
@@ -812,7 +814,8 @@ public partial class LevelCampaignController : Node2D
 			best,
 			isNewBest,
 			_epilogueLine,
-			isFinalVictory: LevelNumber >= 5
+			isFinalVictory: LevelNumber >= 5,
+			deaths: _deathCount
 		);
 	}
 
@@ -853,7 +856,7 @@ public partial class LevelCampaignController : Node2D
 		}
 
 		string compass = BuildCompassHint();
-		_hud.UpdateTracker(Global.GetLevelDisplayName(LevelNumber), _elapsedSeconds, sb.ToString().TrimEnd(), compass);
+		_hud.UpdateTracker(Global.GetLevelDisplayName(LevelNumber), _elapsedSeconds, sb.ToString().TrimEnd(), compass, _deathCount);
 	}
 
 	private string BuildCompassHint()

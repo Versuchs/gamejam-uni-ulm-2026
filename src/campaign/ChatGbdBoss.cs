@@ -61,7 +61,7 @@ public partial class ChatGbdBoss : EnemyBase
 	private static readonly (string DevPrompt, string AiReply)[] Phase1Banter =
 	{
 		("\"please delete this bug immediately!!\"", "\"Sure! Here is a completely overengineered fix:\""),
-		("\"do something about Glitch already!!\"", "\"Certainly! Generating 100% production-safe code...\""),
+		("\"do something about this moth already!!\"", "\"Certainly! Generating 100% production-safe code...\""),
 		("\"why isn't this working?!\"", "\"Great question! Let me rewrite the entire architecture:\""),
 		("\"just write bug.delete()!\"", "\"For safety, I will first surround the moth with 6 prompts.\"")
 	};
@@ -884,7 +884,7 @@ public partial class ChatGbdBoss : EnemyBase
 		{
 			string cmd = IsPhaseTwo
 				? "> sudo delete_moth --force --no-mercy"
-				: "> run ULTRA_BUG_WIPE.exe --target=Glitch";
+				: "> run ULTRA_BUG_WIPE.exe --target=Moth";
 			float chargeDuration = IsProMode ? 5.6f : 6.4f;
 			int promptHp = IsProMode ? 7 : 5;
 
@@ -931,20 +931,20 @@ public partial class ChatGbdBoss : EnemyBase
 		EmitSignal(SignalName.PromptMessageEmitted, IsProMode ? "ChatGBD PRO" : "ChatGBD",
 			"\"PROMPT EXECUTED! > delete_moth() SUCCESSFUL!\"");
 
-		// Drops the moth down to 1 HP (or kills if already at 1 HP!)
+		// Instant-kills the player if the Ultra Prompt finishes without being destroyed!
 		Node2D player = GetActivePlayer();
 		if (player != null)
 		{
 			PlayerHealth health = player.GetNodeOrNull<PlayerHealth>("PlayerHealth");
 			if (health != null && !health.IsDead)
 			{
-				int ultraDamage = health.CurrentHearts > 1 ? (health.CurrentHearts - 1) : 1;
+				int lethalDamage = Mathf.Max(health.MaxHearts, health.CurrentHearts) + 10;
 				Vector2 knock = (player.GlobalPosition - GlobalPosition).Normalized();
 				if (knock == Vector2.Zero)
 				{
 					knock = Vector2.Down;
 				}
-				health.TakeDamage(ultraDamage, knock, bypassInvincibility: true);
+				health.TakeDamage(lethalDamage, knock, bypassInvincibility: true);
 				SpawnBurstFx(player.GlobalPosition, new Color(1.0f, 0.18f, 0.30f, 1.0f), 2.4f);
 			}
 		}
@@ -1236,18 +1236,43 @@ public partial class ChatGbdBoss : EnemyBase
 		_ultraScreenFlash.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_bossHud.AddChild(_ultraScreenFlash);
 
-		var barRoot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-		barRoot.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-		barRoot.OffsetLeft = -155.0f;
-		barRoot.OffsetRight = 155.0f;
-		barRoot.OffsetTop = 6.0f;
-		barRoot.OffsetBottom = 32.0f;
+		var hudRoot = new Control
+		{
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			AnchorLeft = 0.0f,
+			AnchorTop = 0.0f,
+			AnchorRight = 1.0f,
+			AnchorBottom = 1.0f,
+			OffsetLeft = 0.0f,
+			OffsetTop = 0.0f,
+			OffsetRight = 0.0f,
+			OffsetBottom = 0.0f
+		};
+
+		var topCenter = new CenterContainer
+		{
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			AnchorLeft = 0.0f,
+			AnchorTop = 0.0f,
+			AnchorRight = 1.0f,
+			AnchorBottom = 0.0f,
+			OffsetLeft = 0.0f,
+			OffsetTop = 6.0f,
+			OffsetRight = 0.0f,
+			OffsetBottom = 36.0f
+		};
+
+		var barStack = new VBoxContainer
+		{
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			Alignment = BoxContainer.AlignmentMode.Center
+		};
+		barStack.AddThemeConstantOverride("separation", 2);
 
 		_bossTitleLabel = new Label
 		{
-			Position = Vector2.Zero,
-			Size = new Vector2(310.0f, 12.0f),
 			HorizontalAlignment = HorizontalAlignment.Center,
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
 			Text = IsProMode ? "ChatGBD PRO // PHASE 1" : "ChatGBD // PHASE 1"
 		};
 		if (font != null)
@@ -1258,24 +1283,29 @@ public partial class ChatGbdBoss : EnemyBase
 		_bossTitleLabel.AddThemeColorOverride("font_color", new Color(0.76f, 1.0f, 0.92f, 1.0f));
 		_bossTitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.06f, 0.10f, 1.0f));
 		_bossTitleLabel.AddThemeConstantOverride("outline_size", 2);
-		barRoot.AddChild(_bossTitleLabel);
+		barStack.AddChild(_bossTitleLabel);
 
+		_bossHpFullWidth = 256.0f;
 		var hpBg = new ColorRect
 		{
-			Position = new Vector2(10.0f, 14.0f),
-			Size = new Vector2(290.0f, 10.0f),
-			Color = new Color(0.08f, 0.12f, 0.14f, 0.94f)
+			CustomMinimumSize = new Vector2(260.0f, 10.0f),
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+			Color = new Color(0.08f, 0.12f, 0.14f, 0.94f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		_bossHpFill = new ColorRect
 		{
 			Position = new Vector2(2.0f, 2.0f),
 			Size = new Vector2(_bossHpFullWidth, 6.0f),
-			Color = new Color(0.18f, 0.90f, 0.68f, 1.0f)
+			Color = new Color(0.18f, 0.90f, 0.68f, 1.0f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		hpBg.AddChild(_bossHpFill);
-		barRoot.AddChild(hpBg);
+		barStack.AddChild(hpBg);
 
-		_bossHud.AddChild(barRoot);
+		topCenter.AddChild(barStack);
+		hudRoot.AddChild(topCenter);
+		_bossHud.AddChild(hudRoot);
 		AddChild(_bossHud);
 	}
 

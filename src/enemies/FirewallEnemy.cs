@@ -127,12 +127,12 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		_bodyShape = GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
 		_contactShape = GetNodeOrNull<CollisionShape2D>("ContactHitbox/CollisionShape2D");
 		_bossHud = GetNodeOrNull<CanvasLayer>("BossHud");
-		_bossNameLabel = GetNodeOrNull<Label>("BossHud/BarRoot/NameLabel");
-		_bossHpFill = GetNodeOrNull<ColorRect>("BossHud/BarRoot/HpBg/HpFill");
+		_bossNameLabel = GetNodeOrNull<Label>("BossHud/HudRoot/TopCenter/BarRoot/NameLabel");
+		_bossHpFill = GetNodeOrNull<ColorRect>("BossHud/HudRoot/TopCenter/BarRoot/HpBg/HpFill");
 
 		if (_bossHpFill != null)
 		{
-			_bossHpFullWidth = _bossHpFill.Size.X;
+			_bossHpFullWidth = _bossHpFill.Size.X > 1.0f ? _bossHpFill.Size.X : 256.0f;
 		}
 		if (_bossHud != null)
 		{

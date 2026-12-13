@@ -60,6 +60,8 @@ public partial class KnightEnemy : EnemyBase
 	private string _colorVariant = "blue";
 	private string _currentAnim = "";
 
+	protected override float GetGlitchTagY() => -51.0f;
+
 	protected override void OnEnemyReady()
 	{
 		if (IsGlitched)
@@ -79,21 +81,6 @@ public partial class KnightEnemy : EnemyBase
 			_swordHitbox.Monitoring = false;
 			_swordHitbox.BodyEntered += OnSwordBodyEntered;
 		}
-
-		// Compact floating status label (BLOCK, SHIELD BROKEN!, COUNTER!)
-		_blockLabel = new Label
-		{
-			Text = "BLOCK!",
-			Visible = false,
-			Position = new Vector2(-36.0f, -38.0f),
-			Size = new Vector2(72.0f, 12.0f),
-			HorizontalAlignment = HorizontalAlignment.Center
-		};
-		_blockLabel.AddThemeColorOverride("font_color", new Color(0.58f, 0.88f, 1.0f, 1.0f));
-		_blockLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.08f, 0.16f, 1.0f));
-		_blockLabel.AddThemeConstantOverride("outline_size", 2);
-		_blockLabel.AddThemeFontSizeOverride("font_size", 5);
-		AddChild(_blockLabel);
 
 		UpdateFacing();
 	}
@@ -186,6 +173,12 @@ public partial class KnightEnemy : EnemyBase
 			_shieldBlockFlashTimer = 0.28f;
 			KnockbackTimer = 0.08f;
 			Velocity = new Vector2(-_facing * 48.0f, Velocity.Y);
+			if (AnimSprite != null && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation("block"))
+			{
+				_currentAnim = "block";
+				AnimSprite.Play("block");
+				AnimSprite.Frame = 0;
+			}
 
 			if (_blockedShotsCount >= Mathf.Max(1, ShieldBlockLimit))
 			{
@@ -498,39 +491,59 @@ public partial class KnightEnemy : EnemyBase
 			QueueRedraw();
 		}
 
-		// Animate the colorful Knight SpriteFrames cleanly
+		// Animate the colorful Knight SpriteFrames cleanly & sync attack frames with Windup/Slash!
 		if (AnimSprite != null && AnimSprite.Visible)
 		{
 			bool facingRight = _facing > 0.0f;
 			AnimSprite.FlipH = facingRight;
 
-			string desiredAnim;
-			if (_shieldBlockFlashTimer > 0.0f || _state == KnightState.ShieldRush)
+			if (_state == KnightState.Windup || _state == KnightState.Slash)
 			{
-				desiredAnim = "block";
-			}
-			else if (_state == KnightState.Windup || _state == KnightState.Slash)
-			{
-				desiredAnim = "attack";
-			}
-			else if (Mathf.Abs(Velocity.X) > 6.0f && IsOnFloor())
-			{
-				desiredAnim = "walk";
+				if (_currentAnim != "attack" && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation("attack"))
+				{
+					_currentAnim = "attack";
+					AnimSprite.Animation = "attack";
+					AnimSprite.Stop();
+				}
+				if (_state == KnightState.Windup)
+				{
+					float windupDur = Mathf.Max(0.05f, _isHeavySlash ? WindupDuration * 1.45f : WindupDuration);
+					float p = 1.0f - Mathf.Clamp(_stateTimer / windupDur, 0.0f, 1.0f);
+					AnimSprite.Frame = p < 0.5f ? 0 : 1;
+				}
+				else
+				{
+					float slashDur = Mathf.Max(0.04f, _isHeavySlash ? SlashDuration * 1.25f : SlashDuration);
+					float p = 1.0f - Mathf.Clamp(_stateTimer / slashDur, 0.0f, 1.0f);
+					AnimSprite.Frame = Mathf.Clamp(2 + (int)(p * 4.0f), 2, 5);
+				}
 			}
 			else
 			{
-				desiredAnim = "idle";
+				string desiredAnim;
+				if (_shieldBlockFlashTimer > 0.0f || _state == KnightState.ShieldRush)
+				{
+					desiredAnim = "block";
+				}
+				else if (Mathf.Abs(Velocity.X) > 6.0f && IsOnFloor())
+				{
+					desiredAnim = "walk";
+				}
+				else
+				{
+					desiredAnim = "idle";
+				}
+
+				if (desiredAnim != _currentAnim && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation(desiredAnim))
+				{
+					_currentAnim = desiredAnim;
+					AnimSprite.Play(desiredAnim);
+				}
 			}
 
-			if (desiredAnim != _currentAnim && AnimSprite.SpriteFrames != null && AnimSprite.SpriteFrames.HasAnimation(desiredAnim))
-			{
-				_currentAnim = desiredAnim;
-				AnimSprite.Play(desiredAnim);
-			}
-
-			// Zero-jitter pivot alignment via Position (NEVER Offset, because FlipH mirrors Offset in Godot!)
+			// Exact zero-jitter pivot alignment via Position (NEVER Offset, because FlipH mirrors Offset in Godot!)
 			bool isWideAnim = _currentAnim == "attack" || _currentAnim == "block";
-			float pivotX = isWideAnim ? (facingRight ? 8.0f : -8.0f) : 0.0f;
+			float pivotX = isWideAnim ? (facingRight ? 7.0f : -7.0f) : 0.0f;
 			AnimSprite.Offset = Vector2.Zero;
 
 			if (_state == KnightState.Staggered)
@@ -610,19 +623,19 @@ public partial class KnightEnemy : EnemyBase
 
 	public override void _Draw()
 	{
-		if (Engine.IsEditorHint())
+		if (Engine.IsEditorHint() || IsDying)
 		{
 			return;
 		}
 
-		// Pixel-art Shield Durability Pips (no text — just crisp pixel squares like ChatGBD!)
+		// Borderless pixel-art Shield Durability Pips sitting cleanly above the HP bar (no frame!)
 		if (ShieldBlocksFrontalShots && (_blockedShotsCount > 0 || _shieldBrokenTimer > 0.0f || _shieldBlockFlashTimer > 0.0f || IsShieldRaised))
 		{
 			int total = Mathf.Max(1, ShieldBlockLimit);
 			int remaining = _shieldBrokenTimer > 0.0f ? 0 : Mathf.Clamp(total - _blockedShotsCount, 0, total);
 			float spacing = 6.0f;
 			float startX = -((total - 1) * spacing) * 0.5f;
-			float pipY = -36.0f;
+			float pipY = -41.0f;
 
 			for (int i = 0; i < total; i++)
 			{
@@ -637,10 +650,9 @@ public partial class KnightEnemy : EnemyBase
 				}
 				else
 				{
-					fill = new Color(0.14f, 0.16f, 0.24f, 0.88f);
+					fill = new Color(0.18f, 0.20f, 0.28f, 0.75f);
 				}
 
-				// Clean borderless 4x4 pixel shield pips (no dark frame!)
 				DrawRect(new Rect2(px - 2.0f, pipY - 2.0f, 4.0f, 4.0f), fill, true);
 			}
 		}

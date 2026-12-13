@@ -180,22 +180,43 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		FontFile font = GD.Load<FontFile>(DefaultFontPath);
 
 		_bossHud = new CanvasLayer { Layer = 12 };
-		var barRoot = new Control
+		var hudRoot = new Control
 		{
-			MouseFilter = Control.MouseFilterEnum.Ignore
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			AnchorLeft = 0.0f,
+			AnchorTop = 0.0f,
+			AnchorRight = 1.0f,
+			AnchorBottom = 1.0f,
+			OffsetLeft = 0.0f,
+			OffsetTop = 0.0f,
+			OffsetRight = 0.0f,
+			OffsetBottom = 0.0f
 		};
-		// Top-center placement so the Boss HP bar sits prominently at the top center
-		barRoot.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-		barRoot.OffsetLeft = -155.0f;
-		barRoot.OffsetRight = 155.0f;
-		barRoot.OffsetTop = 6.0f;
-		barRoot.OffsetBottom = 32.0f;
+
+		var topCenter = new CenterContainer
+		{
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			AnchorLeft = 0.0f,
+			AnchorTop = 0.0f,
+			AnchorRight = 1.0f,
+			AnchorBottom = 0.0f,
+			OffsetLeft = 0.0f,
+			OffsetTop = 6.0f,
+			OffsetRight = 0.0f,
+			OffsetBottom = 36.0f
+		};
+
+		var barStack = new VBoxContainer
+		{
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			Alignment = BoxContainer.AlignmentMode.Center
+		};
+		barStack.AddThemeConstantOverride("separation", 2);
 
 		_bossTitleLabel = new Label
 		{
-			Position = Vector2.Zero,
-			Size = new Vector2(310.0f, 12.0f),
 			HorizontalAlignment = HorizontalAlignment.Center,
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
 			Text = "ADMIN CURSOR // SYSTEM KERNEL [PHASE 1/3]"
 		};
 		if (font != null)
@@ -206,24 +227,29 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		_bossTitleLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.84f, 0.92f, 1.0f));
 		_bossTitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.03f, 0.10f, 1.0f));
 		_bossTitleLabel.AddThemeConstantOverride("outline_size", 2);
-		barRoot.AddChild(_bossTitleLabel);
+		barStack.AddChild(_bossTitleLabel);
 
+		_bossHpFullWidth = 256.0f;
 		var hpBg = new ColorRect
 		{
-			Position = new Vector2(10.0f, 14.0f),
-			Size = new Vector2(290.0f, 10.0f),
-			Color = new Color(0.12f, 0.07f, 0.16f, 0.94f)
+			CustomMinimumSize = new Vector2(260.0f, 10.0f),
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+			Color = new Color(0.12f, 0.07f, 0.16f, 0.94f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		_bossHpFill = new ColorRect
 		{
 			Position = new Vector2(2.0f, 2.0f),
 			Size = new Vector2(_bossHpFullWidth, 6.0f),
-			Color = new Color(0.95f, 0.25f, 0.48f, 1.0f)
+			Color = new Color(0.95f, 0.25f, 0.48f, 1.0f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		hpBg.AddChild(_bossHpFill);
-		barRoot.AddChild(hpBg);
+		barStack.AddChild(hpBg);
 
-		_bossHud.AddChild(barRoot);
+		topCenter.AddChild(barStack);
+		hudRoot.AddChild(topCenter);
+		_bossHud.AddChild(hudRoot);
 		AddChild(_bossHud);
 	}
 

@@ -15,7 +15,8 @@ public partial class Global : Node
     };
 
     private record LevelTime(int Level, double? Time);
-    private record SaveData(int CurrentLevel, int UnlockedLevel, LevelTime[] LevelTimes, int UnlockedHardLevel = 1);
+    private record LevelDeath(int Level, int? Deaths);
+    private record SaveData(int CurrentLevel, int UnlockedLevel, LevelTime[] LevelTimes, int UnlockedHardLevel = 1, LevelDeath[] LevelDeaths = null);
 
     public static Global Instance { get; private set; }
 
@@ -26,6 +27,12 @@ public partial class Global : Node
     public bool HasSaveFile { get; private set; }
 
     public Dictionary<int, double?> LevelTimes { get; set; } = new()
+    {
+        { 1, null }, { 2, null }, { 3, null }, { 4, null }, { 5, null },
+        { 6, null }, { 7, null }, { 8, null }, { 9, null }, { 10, null }
+    };
+
+    public Dictionary<int, int?> LevelDeaths { get; set; } = new()
     {
         { 1, null }, { 2, null }, { 3, null }, { 4, null }, { 5, null },
         { 6, null }, { 7, null }, { 8, null }, { 9, null }, { 10, null }
@@ -43,31 +50,31 @@ public partial class Global : Node
 
     public static string GetLevelDisplayName(int levelNumber) => levelNumber switch
     {
-        1 => "Sector 01: Cache Woods",
-        2 => "Sector 02: Diagnostic Cliffs",
-        3 => "Sector 03: Firewall Fortress",
-        4 => "Sector 04: Code Clouds",
-        5 => "Sector 05: ChatGBD Core (BOSS)",
-        6 => "Sector X1: Cursed Labyrinth",
-        7 => "Sector X2: Tower of 1000 Lenses",
-        8 => "Sector X3: Twin Firewall Citadel",
-        9 => "Sector X4: Compiler Labyrinth",
-        10 => "Sector X5: ChatGBD PRO CORE (BOSS)",
+        1 => "Lvl 1: The Fantasy Game",
+        2 => "Lvl 2: First Glitches",
+        3 => "Lvl 3: Firewall Lockdown",
+        4 => "Lvl 4: Developer Realm",
+        5 => "Lvl 5: Last Hope: ChatGBD",
+        6 => "X1: Corrupted Fantasy",
+        7 => "X2: Debugger Spire",
+        8 => "X3: Firewall Citadel",
+        9 => "X4: Developer Labyrinth",
+        10 => "X5: Last Hope: ChatGBD PRO",
         _ => $"Level {levelNumber}"
     };
 
     public static string GetLevelEnemyTag(int levelNumber) => levelNumber switch
     {
-        1 => "Slimes & Knights",
-        2 => "Knights & Magnifiers",
-        3 => "Firewall + Glitched Knights & Slimes",
-        4 => "Programmers & Mouse Cursors",
-        5 => "FINAL BOSS: ChatGBD",
-        6 => "Sequence + Lockdown (Slimes/Knights)",
-        7 => "Timed Relays + Upload (Knights/Magnifiers)",
-        8 => "Firewall + Glitched Knights & Slimes",
-        9 => "Sequence + Upload (Programmers/Cursors)",
-        10 => "BOSS GAUNTLET: Firewall + ChatGBD PRO",
+        1 => "The Fantasy Game",
+        2 => "First Glitches",
+        3 => "Firewall Lockdown",
+        4 => "Developer Realm",
+        5 => "Last Hope: ChatGBD",
+        6 => "Corrupted Fantasy",
+        7 => "Debugger Spire",
+        8 => "Firewall Citadel",
+        9 => "Developer Labyrinth",
+        10 => "Last Hope: ChatGBD PRO",
         _ => ""
     };
 
@@ -96,7 +103,7 @@ public partial class Global : Node
         GetTree().ChangeSceneToFile(GetLevelScenePath(clamped));
     }
 
-    public bool CompleteLevel(int levelNumber, double elapsedSeconds)
+    public bool CompleteLevel(int levelNumber, double elapsedSeconds, int deaths = 0)
     {
         int clamped = Mathf.Clamp(levelNumber, 1, 10);
         bool isNewBest = false;
@@ -105,6 +112,11 @@ public partial class Global : Node
         {
             LevelTimes[clamped] = elapsedSeconds;
             isNewBest = true;
+        }
+
+        if (!LevelDeaths.TryGetValue(clamped, out int? existingDeaths) || existingDeaths == null || deaths < existingDeaths.Value)
+        {
+            LevelDeaths[clamped] = Mathf.Max(0, deaths);
         }
 
         if (clamped >= 6)
@@ -136,6 +148,14 @@ public partial class Global : Node
         return isNewBest;
     }
 
+    public void ResetLevelRecord(int levelNumber)
+    {
+        int clamped = Mathf.Clamp(levelNumber, 1, 10);
+        LevelTimes[clamped] = null;
+        LevelDeaths[clamped] = null;
+        SaveGame();
+    }
+
     public override void _Ready()
     {
         Instance = this;
@@ -145,7 +165,8 @@ public partial class Global : Node
     private string SerializeGame()
     {
         var times = LevelTimes.Select(pair => new LevelTime(pair.Key, pair.Value)).ToArray();
-        return JsonSerializer.Serialize(new SaveData(CurrentLevel, UnlockedLevel, times, UnlockedHardLevel), JsonOptions);
+        var deaths = LevelDeaths.Select(pair => new LevelDeath(pair.Key, pair.Value)).ToArray();
+        return JsonSerializer.Serialize(new SaveData(CurrentLevel, UnlockedLevel, times, UnlockedHardLevel, deaths), JsonOptions);
     }
 
     public bool SaveGame()
@@ -192,10 +213,23 @@ public partial class Global : Node
                 times[entry.Level] = entry.Time;
             }
 
+            var deaths = LevelDeaths.Keys.ToDictionary(level => level, _ => (int?)null);
+            if (data.LevelDeaths != null)
+            {
+                foreach (var entry in data.LevelDeaths)
+                {
+                    if (entry != null && entry.Level >= 1 && entry.Deaths >= 0)
+                    {
+                        deaths[entry.Level] = entry.Deaths;
+                    }
+                }
+            }
+
             CurrentLevel = data.CurrentLevel;
             UnlockedLevel = data.UnlockedLevel;
             UnlockedHardLevel = Mathf.Clamp(data.UnlockedHardLevel <= 0 ? 1 : data.UnlockedHardLevel, 1, 5);
             LevelTimes = times;
+            LevelDeaths = deaths;
             HasSaveFile = true;
             GD.Print($"Spielstand geladen\n{SerializeGame()}");
             return true;

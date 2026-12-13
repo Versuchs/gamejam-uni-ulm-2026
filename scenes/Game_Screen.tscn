@@ -78,23 +78,24 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -245.0
+offset_left = -286.0
 offset_top = -76.0
-offset_right = 245.0
+offset_right = 286.0
 offset_bottom = 104.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/h_separation = 14
+theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 5
-columns = 2
+columns = 4
 
 [node name="Level1" type="Button" parent="Levels" unique_id=966022981]
-custom_minimum_size = Vector2(390, 26)
+custom_minimum_size = Vector2(300, 26)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Lvl 1: Slimes & Knights"
+text = "Lvl 1: The Fantasy Game"
 
 [node name="Time1" type="Label" parent="Levels" unique_id=1387203028]
+custom_minimum_size = Vector2(82, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
@@ -103,14 +104,33 @@ theme_override_font_sizes/font_size = 8
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="Deaths1" type="Label" parent="Levels"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.52, 0.58, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 8
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Delete1" type="Button" parent="Levels"]
+custom_minimum_size = Vector2(56, 26)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.52, 1)
+theme_override_font_sizes/font_size = 7
+text = "Del"
 
 [node name="Level2" type="Button" parent="Levels" unique_id=239974436]
-custom_minimum_size = Vector2(390, 26)
+custom_minimum_size = Vector2(300, 26)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Lvl 2: Knights & Magnifiers"
+text = "Lvl 2: First Glitches"
 
 [node name="Time2" type="Label" parent="Levels" unique_id=332132663]
+custom_minimum_size = Vector2(82, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
@@ -119,14 +139,33 @@ theme_override_font_sizes/font_size = 8
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="Deaths2" type="Label" parent="Levels"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.52, 0.58, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 8
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Delete2" type="Button" parent="Levels"]
+custom_minimum_size = Vector2(56, 26)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.52, 1)
+theme_override_font_sizes/font_size = 7
+text = "Del"
 
 [node name="Level3" type="Button" parent="Levels" unique_id=1382253410]
-custom_minimum_size = Vector2(390, 26)
+custom_minimum_size = Vector2(300, 26)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Lvl 3: Firewall"
+text = "Lvl 3: Firewall Lockdown"
 
 [node name="Time3" type="Label" parent="Levels" unique_id=1025604417]
+custom_minimum_size = Vector2(82, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
@@ -135,14 +174,33 @@ theme_override_font_sizes/font_size = 8
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="Deaths3" type="Label" parent="Levels"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.52, 0.58, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 8
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Delete3" type="Button" parent="Levels"]
+custom_minimum_size = Vector2(56, 26)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.52, 1)
+theme_override_font_sizes/font_size = 7
+text = "Del"
 
 [node name="Level4" type="Button" parent="Levels" unique_id=988989873]
-custom_minimum_size = Vector2(390, 26)
+custom_minimum_size = Vector2(300, 26)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Lvl 4: Programmers & Cursors"
+text = "Lvl 4: Developer Realm"
 
 [node name="Time4" type="Label" parent="Levels" unique_id=392586063]
+custom_minimum_size = Vector2(82, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
@@ -151,14 +209,33 @@ theme_override_font_sizes/font_size = 8
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="Deaths4" type="Label" parent="Levels"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.52, 0.58, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 8
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Delete4" type="Button" parent="Levels"]
+custom_minimum_size = Vector2(56, 26)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.52, 1)
+theme_override_font_sizes/font_size = 7
+text = "Del"
 
 [node name="Level5" type="Button" parent="Levels" unique_id=658377018]
-custom_minimum_size = Vector2(390, 26)
+custom_minimum_size = Vector2(300, 26)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Lvl 5: FINAL BOSS"
+text = "Lvl 5: Last Hope: ChatGBD"
 
 [node name="Time5" type="Label" parent="Levels" unique_id=756972598]
+custom_minimum_size = Vector2(82, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.7, 0.94, 1, 1)
@@ -167,6 +244,24 @@ theme_override_font_sizes/font_size = 8
 text = "—"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="Deaths5" type="Label" parent="Levels"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.52, 0.58, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 8
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Delete5" type="Button" parent="Levels"]
+custom_minimum_size = Vector2(56, 26)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.52, 1)
+theme_override_font_sizes/font_size = 7
+text = "Del"
 
 [node name="Button" type="Button" parent="." unique_id=1653630745]
 layout_mode = 1

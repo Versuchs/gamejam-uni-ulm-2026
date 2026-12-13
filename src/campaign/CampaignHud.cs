@@ -26,10 +26,11 @@ public partial class CampaignHud : CanvasLayer
 
 	private FontFile _font;
 
-	// Objective Tracker (top-right)
+	// Objective Tracker (bottom-left)
 	private PanelContainer _trackerPanel;
 	private Label _levelHeaderLabel;
 	private Label _timerLabel;
+	private Label _deathCounterLabel;
 	private Label _tasksLabel;
 	private Label _compassLabel;
 
@@ -141,7 +142,7 @@ public partial class CampaignHud : CanvasLayer
 		}
 	}
 
-	public void UpdateTracker(string levelTitle, double elapsedSeconds, string tasksSummary, string compassText)
+	public void UpdateTracker(string levelTitle, double elapsedSeconds, string tasksSummary, string compassText, int deaths = 0)
 	{
 		if (_levelHeaderLabel != null)
 		{
@@ -152,6 +153,10 @@ public partial class CampaignHud : CanvasLayer
 			int mins = (int)(elapsedSeconds / 60.0);
 			double secs = elapsedSeconds % 60.0;
 			_timerLabel.Text = $"{mins:00}:{secs:00.0}";
+		}
+		if (_deathCounterLabel != null)
+		{
+			_deathCounterLabel.Text = $"Deaths:{deaths}";
 		}
 		if (_tasksLabel != null)
 		{
@@ -216,7 +221,7 @@ public partial class CampaignHud : CanvasLayer
 		AdvanceDialogue();
 	}
 
-	public void ShowLevelComplete(int levelNumber, double clearTime, double? bestTime, bool isNewBest, string epilogueLine, bool isFinalVictory)
+	public void ShowLevelComplete(int levelNumber, double clearTime, double? bestTime, bool isNewBest, string epilogueLine, bool isFinalVictory, int deaths = 0)
 	{
 		if (_completeOverlay == null)
 		{
@@ -231,12 +236,13 @@ public partial class CampaignHud : CanvasLayer
 
 		if (isFinalVictory)
 		{
-			_completeTitleLabel.Text = isHardMode ? "PATCH NOTES — V3.0.0 (HARD MODE)" : "PATCH NOTES — UPDATE V2.0.0";
+			_completeTitleLabel.Text = isHardMode ? "PATCH NOTES — HARD MODE RELEASE" : "PATCH NOTES — OFFICIAL RELEASE";
 			_completeTitleLabel.AddThemeColorOverride("font_color", isHardMode
 				? new Color(1.0f, 0.78f, 0.35f, 1.0f)
 				: new Color(0.50f, 1.0f, 0.78f, 1.0f));
 
 			double total = 0.0;
+			int totalDeaths = 0;
 			var timeLines = new List<string>();
 			var global = Global.Instance;
 			int startId = isHardMode ? 6 : 1;
@@ -245,6 +251,11 @@ public partial class CampaignHud : CanvasLayer
 			{
 				int id = startId + i;
 				double? t = global != null && global.LevelTimes.TryGetValue(id, out double? val) ? val : null;
+				int? d = global != null && global.LevelDeaths.TryGetValue(id, out int? dVal) ? dVal : null;
+				if (d.HasValue)
+				{
+					totalDeaths += d.Value;
+				}
 				if (t.HasValue)
 				{
 					total += t.Value;
@@ -257,24 +268,26 @@ public partial class CampaignHud : CanvasLayer
 			}
 
 			_completeBodyLabel.Text = isHardMode
-				? "Status: OMEGA KERNEL BREACHED — ROOT ACCESS!\n" +
-				  "Features:\n" +
-				  " - Glitch now controls all 5 Hard Mode sectors & ChatGBD PRO!\n\n" +
-				  $"{string.Join(" | ", timeLines)}\n" +
-				  $"Hard Mode Total Time: {total:F1} s"
-				: "Status: UPDATE V1.0.1 CANCELLED!\n" +
-				  "Features:\n" +
-				  " - Glitch has been promoted to an official FEATURE!\n" +
+				? "Features:\n" +
+				  " - Added a new Moth like character to the game\n" +
 				  "Bugfixes:\n" +
-				  " - ChatGBD, Firewall, Cursors & Devs outsmarted.\n\n" +
+				  " - None\n\n" +
+				  "\"It's not a bug, it's a feature.\"\n" +
 				  $"{string.Join(" | ", timeLines)}\n" +
-				  $"Total Time: {total:F1} s";
+				  $"Total Time: {total:F1} s  |  Deaths: {totalDeaths}"
+				: "Features:\n" +
+				  " - Added a new Moth like character to the game\n" +
+				  "Bugfixes:\n" +
+				  " - None\n\n" +
+				  "\"It's not a bug, it's a feature.\"\n" +
+				  $"{string.Join(" | ", timeLines)}\n" +
+				  $"Total Time: {total:F1} s  |  Deaths: {totalDeaths}";
 
 			_completeNextBtn.Text = isHardMode ? "Replay from X1" : "Replay from Level 1";
 		}
 		else
 		{
-			_completeTitleLabel.Text = isHardMode ? $"HARD SECTOR X{displayIdx} CLEARED!" : $"SECTOR 0{displayIdx} CLEARED!";
+			_completeTitleLabel.Text = isHardMode ? $"HARD LEVEL X{displayIdx} CLEARED!" : $"LEVEL {displayIdx} CLEARED!";
 			_completeTitleLabel.AddThemeColorOverride("font_color", isHardMode
 				? new Color(1.0f, 0.68f, 0.35f, 1.0f)
 				: new Color(0.85f, 0.65f, 1.0f, 1.0f));
@@ -283,10 +296,10 @@ public partial class CampaignHud : CanvasLayer
 			string badge = isNewBest ? " (NEW RECORD!)" : "";
 			_completeBodyLabel.Text =
 				$"{epilogueLine}\n\n" +
-				$"Time: {clearTime:F2} s{badge}\n" +
+				$"Time: {clearTime:F2} s{badge}  |  Deaths: {deaths}\n" +
 				$"Best Time: {bestStr}";
 
-			_completeNextBtn.Text = isHardMode ? $"Next -> Sector X{displayIdx + 1}" : $"Next -> Level {displayIdx + 1}";
+			_completeNextBtn.Text = isHardMode ? $"Next -> X{displayIdx + 1}" : $"Next -> Level {displayIdx + 1}";
 		}
 
 		_completeOverlay.Visible = true;
@@ -343,10 +356,11 @@ public partial class CampaignHud : CanvasLayer
 
 	private static Color GetSpeakerColor(string speaker) => speaker.ToUpperInvariant() switch
 	{
-		"GLITCH" => new Color(0.82f, 0.52f, 1.0f, 1.0f),
+		"MOTH" or "GLITCH" => new Color(0.82f, 0.52f, 1.0f, 1.0f),
+		"NARRATOR" => new Color(0.96f, 0.90f, 0.68f, 1.0f),
 		"FIREWALL" => new Color(1.0f, 0.52f, 0.22f, 1.0f),
 		"CHATGBD" or "CHATGBD PRO" => new Color(0.28f, 0.96f, 0.76f, 1.0f),
-		"DEVELOPER" => new Color(1.0f, 0.78f, 0.42f, 1.0f),
+		"DEVELOPER" or "DEVELOPERS" => new Color(1.0f, 0.78f, 0.42f, 1.0f),
 		"ADMIN CURSOR" => new Color(1.0f, 0.32f, 0.48f, 1.0f),
 		"PROGRAMMER" => new Color(0.45f, 0.96f, 0.62f, 1.0f),
 		_ => new Color(0.48f, 0.90f, 1.0f, 1.0f)
@@ -384,12 +398,16 @@ public partial class CampaignHud : CanvasLayer
 		vbox.AddThemeConstantOverride("separation", 2);
 
 		var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		_levelHeaderLabel = CreatePixelLabel("SECTOR 01", 7, new Color(0.86f, 0.72f, 1.0f, 1.0f));
+		headerRow.AddThemeConstantOverride("separation", 5);
+		_levelHeaderLabel = CreatePixelLabel("LVL 1", 6, new Color(0.86f, 0.72f, 1.0f, 1.0f));
 		_levelHeaderLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-		_timerLabel = CreatePixelLabel("00:00.0", 7, new Color(0.65f, 0.95f, 1.0f, 1.0f));
+		_timerLabel = CreatePixelLabel("00:00.0", 6, new Color(0.65f, 0.95f, 1.0f, 1.0f));
 		_timerLabel.HorizontalAlignment = HorizontalAlignment.Right;
+		_deathCounterLabel = CreatePixelLabel("Deaths:0", 6, new Color(1.0f, 0.48f, 0.56f, 1.0f));
+		_deathCounterLabel.HorizontalAlignment = HorizontalAlignment.Right;
 		headerRow.AddChild(_levelHeaderLabel);
 		headerRow.AddChild(_timerLabel);
+		headerRow.AddChild(_deathCounterLabel);
 		vbox.AddChild(headerRow);
 
 		_tasksLabel = CreatePixelLabel("", 6, new Color(0.92f, 0.94f, 0.98f, 1.0f));

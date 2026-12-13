@@ -83,6 +83,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		ContactHitbox = GetNodeOrNull<Area2D>("ContactHitbox");
 		HpBg = GetNodeOrNull<ColorRect>("HpBarBg");
 		HpFill = GetNodeOrNull<ColorRect>("HpBarBg/HpBarFill");
+		if (HpBg != null)
+		{
+			HpBg.ZIndex = 10;
+		}
 
 		ApplySpriteVisuals();
 
@@ -238,19 +242,28 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		OnEnemyProcess(dt);
 	}
 
+	protected virtual float GetGlitchTagY() => HpBg != null ? (HpBg.Position.Y - 10.0f) : -34.0f;
+
 	private void BuildGlitchTag()
 	{
+		FontFile font = GD.Load<FontFile>("res://assets/fonts/PeaberryDoublespace.ttf");
 		_glitchTagLabel = new Label
 		{
 			Text = "GLITCH",
-			Position = new Vector2(-24.0f, -34.0f),
-			Size = new Vector2(48.0f, 10.0f),
-			HorizontalAlignment = HorizontalAlignment.Center
+			Position = new Vector2(-40.0f, GetGlitchTagY()),
+			Size = new Vector2(80.0f, 10.0f),
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			ZIndex = 11
 		};
+		if (font != null)
+		{
+			_glitchTagLabel.AddThemeFontOverride("font", font);
+		}
 		_glitchTagLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.35f, 1.0f, 0.95f));
 		_glitchTagLabel.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.02f, 0.08f, 1.0f));
 		_glitchTagLabel.AddThemeConstantOverride("outline_size", 2);
-		_glitchTagLabel.AddThemeFontSizeOverride("font_size", 4);
+		_glitchTagLabel.AddThemeFontSizeOverride("font_size", 5);
 		AddChild(_glitchTagLabel);
 	}
 
@@ -349,6 +362,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		if (HpBg != null)
 		{
 			HpBg.Visible = false;
+		}
+		if (_glitchTagLabel != null)
+		{
+			_glitchTagLabel.Visible = false;
 		}
 
 		Node parent = GetParent() ?? GetTree().Root;

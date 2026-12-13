@@ -60,7 +60,7 @@ theme_override_colors/font_outline_color = Color(0.04, 0.04, 0.08, 1)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 8
-text = "BUILD V1.0.0  —  ESCAPE PATCH V1.0.1"
+text = "IT'S NOT A BUG, IT'S A FEATURE"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1232122523]

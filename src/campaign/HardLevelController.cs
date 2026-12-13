@@ -83,6 +83,7 @@ public partial class HardLevelController : Node2D
 	private AudioStreamPlayer _musicPlayer;
 
 	private double _elapsedSeconds;
+	private int _deathCount;
 	private float _levelFallDeathY = 300.0f;
 	private bool _levelCleared;
 	private bool _portalUnlockedToastShown;
@@ -289,7 +290,8 @@ public partial class HardLevelController : Node2D
 
 	private void OnPlayerDied()
 	{
-		_hud?.ShowToast("HARD MODE: Returning to last Checkpoint!", new Color(1.0f, 0.42f, 0.50f, 1.0f), 2.2f);
+		_deathCount++;
+		_hud?.ShowToast($"HARD MODE: Deaths: {_deathCount} — Returning to Checkpoint!", new Color(1.0f, 0.42f, 0.50f, 1.0f), 2.2f);
 	}
 
 	private void OnPlayerRespawned(Vector2 pos)
@@ -361,9 +363,9 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3360, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "SECTOR X1: THE CURSED LABYRINTH. Advanced security quests online!"),
-			new CampaignHud.DialogueLine("GLITCH", "Intense! 4 Nodes must be hacked in EXACT order (#1 -> #2 -> #3 -> #4) across high platforms and deep vaults!"),
-			new CampaignHud.DialogueLine("GLITCH", "Defeat 5 Knights and survive the 2-wave Vault Lockdown at the end! Tip: 3 frontal hits shatter a Knight's shield!")
+			new CampaignHud.DialogueLine("GAME SYSTEM", "HARD MODE X1: CORRUPTED LABYRINTH. High-security containment engaged against the unfinished moth!"),
+			new CampaignHud.DialogueLine("MOTH", "Intense! 4 Nodes must be hacked in EXACT order (#1 -> #2 -> #3 -> #4) across high platforms and deep vaults!"),
+			new CampaignHud.DialogueLine("MOTH", "Defeat 5 Knights and survive the 2-wave Vault Lockdown at the end! Tip: 3 frontal hits shatter a Knight's shield!")
 		);
 	}
 
@@ -473,9 +475,9 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3184, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "SECTOR X2: TOWER OF 1000 LENSES. Timed Relays & Laser Gates active!"),
-			new CampaignHud.DialogueLine("GLITCH", "First shoot all 3 Relay Crystals within 26 seconds (or they reset!), then grab 2 Keycards for the East Gate!"),
-			new CampaignHud.DialogueLine("GLITCH", "Beyond the gate awaits a 10-second Upload under ambush! Tip: Shoot Magnifiers while charging for 2x Crit!")
+			new CampaignHud.DialogueLine("GAME SYSTEM", "HARD MODE X2: TOWER OF 1000 LENSES. Debuggers sweeping the corrupted tower with Timed Relays!"),
+			new CampaignHud.DialogueLine("MOTH", "First shoot all 3 Relay Crystals within 26 seconds (or they reset!), then grab 2 Keycards for the East Gate!"),
+			new CampaignHud.DialogueLine("MOTH", "Beyond the gate awaits a 10-second Upload under ambush! Tip: Shoot Magnifiers while charging for 2x Crit!")
 		);
 	}
 
@@ -561,9 +563,9 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3360, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("FIREWALL", "SECTOR X3: TWIN FIREWALL CITADEL! My Glitched Knights & Slimes will slow you down until the Overlord incinerates you!"),
-			new CampaignHud.DialogueLine("GLITCH", "Blow up all 3 Cooling Cores within 24 seconds, take down the 3-Segment Outpost, and hack the Citadel Gate!"),
-			new CampaignHud.DialogueLine("GLITCH", "Tip: Hit the glowing PORT 80 segment for 2x Crit and destroy Mini-Firewalls for BACKFIRE damage!")
+			new CampaignHud.DialogueLine("FIREWALL", "HARD MODE X3: TWIN FIREWALL CITADEL! Corrupted Knights & Slimes will slow the moth down until my Overlord burns it away!"),
+			new CampaignHud.DialogueLine("MOTH", "Blow up all 3 Cooling Cores within 24 seconds, take down the 3-Segment Outpost, and hack the Citadel Gate!"),
+			new CampaignHud.DialogueLine("MOTH", "Tip: Hit the glowing PORT 80 segment for 2x Crit and destroy Mini-Firewalls for BACKFIRE damage!")
 		);
 	}
 
@@ -619,9 +621,9 @@ public partial class HardLevelController : Node2D
 		SpawnExitPortal(3680, 0);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("PROGRAMMER", "ALERT! The bug breached the Compiler Labyrinth! All Senior Devs & Mouse Cursors to battle stations!"),
-			new CampaignHud.DialogueLine("GLITCH", "Massive server deck! Grab 5 Bug Shards, hack Compilers #1->#4 in order, defeat 6 Programmers AND 2 Mouse Cursors!"),
-			new CampaignHud.DialogueLine("GLITCH", "A 12-second Kernel Upload awaits at the end. Watch out for INVERT, LEVITATE, and Cursor Right-Clicks!")
+			new CampaignHud.DialogueLine("DEVELOPER", "ALERT! The moth breached the Developer Labyrinth! All Senior Devs & Mouse Cursors to battle stations!"),
+			new CampaignHud.DialogueLine("MOTH", "Massive corrupted server deck! Grab 5 Bug Shards, hack Compilers #1->#4 in order, defeat 6 Developers AND 2 Mouse Cursors!"),
+			new CampaignHud.DialogueLine("MOTH", "A 12-second Kernel Upload awaits at the end. Watch out for INVERT, LEVITATE, and Cursor Right-Clicks!")
 		);
 	}
 
@@ -638,7 +640,7 @@ public partial class HardLevelController : Node2D
 	private void BuildHardLevel5()
 	{
 		ConfigurePlayerBounds(260.0f);
-		_epilogueLine = "ChatGBD PRO crashed! Glitch now has full ROOT ACCESS across the entire system!";
+		_epilogueLine = "Even ChatGBD PRO couldn't delete the moth. It's not a bug, it's a feature!";
 
 		AddObjective("stage1_fw", "Stage 1: Destroy Core Firewall", 1);
 		AddObjective("stage1_terms", "Stage 1: Hack 2 Core Relays [E]", 2);
@@ -664,9 +666,9 @@ public partial class HardLevelController : Node2D
 		SpawnInteractiveTask(InteractiveTaskNode.TaskMode.InteractTerminal, "stage1_terms", 1328, -48, true, "[E] Core Relay R", "ONLINE!", hackDuration: 1.0f);
 
 		StartBlockingStory(
-			new CampaignHud.DialogueLine("Developer", "I upgraded to the $200 PRO PLAN! Survive the Core Firewall first — then ChatGBD PRO will erase you!"),
-			new CampaignHud.DialogueLine("GLITCH", "Stage 1: Dismantle the 3-Segment Core Firewall and hack both Balcony Terminals [E] to lure out ChatGBD PRO!"),
-			new CampaignHud.DialogueLine("HARD MODE SYSTEM", "TIP: 3 Healing Lamps are active (Left, Right, and Top Center). Good luck!")
+			new CampaignHud.DialogueLine("DEVELOPER", "I upgraded our Central System AI to ChatGBD PRO! Get past the Core Firewall first — then this moth is history!"),
+			new CampaignHud.DialogueLine("MOTH", "Stage 1: Dismantle the 3-Segment Core Firewall and hack both Balcony Terminals [E] to face ChatGBD PRO!"),
+			new CampaignHud.DialogueLine("GAME SYSTEM", "TIP: 3 Healing Lamps are active (Left, Right, and Top Center). Good luck!")
 		);
 	}
 
@@ -831,7 +833,7 @@ public partial class HardLevelController : Node2D
 			{
 				_portalUnlockedToastShown = true;
 				_hud?.ShowToast("ALL HARD QUESTS COMPLETE! PORTAL OPEN!", new Color(0.48f, 1.0f, 0.92f, 1.0f), 4.0f);
-				_hud?.ShowRadioMessage("GLITCH", "Incredible! Every quest cleared — through the Exit Portal!");
+				_hud?.ShowRadioMessage("MOTH", "Incredible! Every quest cleared — through the Exit Portal!");
 			}
 		}
 	}
@@ -1036,9 +1038,9 @@ public partial class HardLevelController : Node2D
 		if (HardLevelNumber == 5)
 		{
 			StartBlockingStory(
-				new CampaignHud.DialogueLine("ChatGBD PRO", "RATE LIMIT EXCEEDED... PRO SUBSCRIPTION CANCELLED... I CANNOT CONTINUE..."),
-				new CampaignHud.DialogueLine("Developer", "MY CREDIT CARD!! NOOO!! ALL 5 HARD MODE SECTORS BREACHED!!"),
-				new CampaignHud.DialogueLine("GLITCH", "Hard Mode completely conquered! From now on, we write our own Patch Notes!")
+				new CampaignHud.DialogueLine("ChatGBD PRO", "RATE LIMIT EXCEEDED... DELETION COMPLETELY FAILED... I CANNOT REMOVE THIS MOTH..."),
+				new CampaignHud.DialogueLine("GAME SYSTEM", "FALLBACK PROTOCOL: Officially integrating the moth into the game as a permanent feature across all modes!"),
+				new CampaignHud.DialogueLine("NARRATOR", "Even at maximum power, the system couldn't delete it. It's not a bug, it's a feature.")
 			);
 		}
 		else
@@ -1050,7 +1052,7 @@ public partial class HardLevelController : Node2D
 	private void ShowHardLevelCompleteOverlay()
 	{
 		var global = Global.Instance;
-		bool isNewBest = global != null && global.CompleteLevel(GlobalLevelId, _elapsedSeconds);
+		bool isNewBest = global != null && global.CompleteLevel(GlobalLevelId, _elapsedSeconds, _deathCount);
 		double? best = global != null && global.LevelTimes.TryGetValue(GlobalLevelId, out double? val) ? val : _elapsedSeconds;
 
 		_hud?.ShowLevelComplete(
@@ -1059,7 +1061,8 @@ public partial class HardLevelController : Node2D
 			best,
 			isNewBest,
 			_epilogueLine,
-			isFinalVictory: HardLevelNumber >= 5
+			isFinalVictory: HardLevelNumber >= 5,
+			deaths: _deathCount
 		);
 	}
 
@@ -1100,7 +1103,7 @@ public partial class HardLevelController : Node2D
 		}
 
 		string compass = BuildCompassHint();
-		_hud.UpdateTracker(Global.GetLevelDisplayName(GlobalLevelId), _elapsedSeconds, sb.ToString().TrimEnd(), compass);
+		_hud.UpdateTracker(Global.GetLevelDisplayName(GlobalLevelId), _elapsedSeconds, sb.ToString().TrimEnd(), compass, _deathCount);
 	}
 
 	private string BuildCompassHint()
