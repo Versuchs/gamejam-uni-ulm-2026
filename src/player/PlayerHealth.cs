@@ -1,26 +1,62 @@
 using Godot;
 using System.Collections.Generic;
 
+/// <summary>
+/// Manages player health, invincibility frames, light-based healing, death, and respawning.
+/// </summary>
 public partial class PlayerHealth : Node2D, IDamageable
 {
+	/// <summary>
+	/// Emitted whenever the player's current or maximum hearts change.
+	/// </summary>
+	/// <param name="currentHearts">Updated current heart count.</param>
+	/// <param name="maxHearts">Maximum heart count.</param>
 	[Signal]
 	public delegate void HealthChangedEventHandler(int currentHearts, int maxHearts);
 
+	/// <summary>
+	/// Emitted when the player takes damage.
+	/// </summary>
+	/// <param name="amount">Number of hearts lost.</param>
+	/// <param name="currentHearts">Remaining heart count after damage.</param>
+	/// <param name="maxHearts">Maximum heart count.</param>
+	/// <param name="knockbackDirection">Resolved knockback direction vector.</param>
 	[Signal]
 	public delegate void DamagedEventHandler(int amount, int currentHearts, int maxHearts, Vector2 knockbackDirection);
 
+	/// <summary>
+	/// Emitted when the player restores health.
+	/// </summary>
+	/// <param name="amount">Number of hearts restored.</param>
+	/// <param name="currentHearts">Updated current heart count.</param>
+	/// <param name="maxHearts">Maximum heart count.</param>
 	[Signal]
 	public delegate void HealedEventHandler(int amount, int currentHearts, int maxHearts);
 
+	/// <summary>
+	/// Emitted as light-healing progress updates toward the next heart.
+	/// </summary>
+	/// <param name="progress">Normalized heal progress between 0 and 1.</param>
 	[Signal]
 	public delegate void HealProgressChangedEventHandler(float progress);
 
+	/// <summary>
+	/// Emitted when the player enters or leaves a healing light zone.
+	/// </summary>
+	/// <param name="inLight">True if the player is inside at least one light source; otherwise, false.</param>
 	[Signal]
 	public delegate void LightStateChangedEventHandler(bool inLight);
 
+	/// <summary>
+	/// Emitted when the player dies and begins the death sequence.
+	/// </summary>
 	[Signal]
 	public delegate void PlayerDiedEventHandler();
 
+	/// <summary>
+	/// Emitted when the player respawns at the active spawn point.
+	/// </summary>
+	/// <param name="spawnPosition">World position where the player respawned.</param>
 	[Signal]
 	public delegate void PlayerRespawnedEventHandler(Vector2 spawnPosition);
 
@@ -75,6 +111,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 	private bool _deathBurstTriggered;
 	private float _deathSpinDirection = 1.0f;
 
+	/// <summary>
+	/// Initializes health state, node references, spawn position, and hazard caches.
+	/// </summary>
 	public override void _Ready()
 	{
 		AddToGroup("player_health");
@@ -116,6 +155,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 		EmitSignal(SignalName.HealProgressChanged, 0.0f);
 	}
 
+	/// <summary>
+	/// Rebuilds the cached list of water tile map layers in the current scene.
+	/// </summary>
 	private void CacheWaterLayers()
 	{
 		_waterLayers.Clear();
@@ -128,6 +170,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		CollectWaterLayersRecursive(root);
 	}
 
+	/// <summary>
+	/// Recursively discovers tile map layers whose names indicate water hazards.
+	/// </summary>
+	/// <param name="node">Root node of the subtree to inspect.</param>
 	private void CollectWaterLayersRecursive(Node node)
 	{
 		if (node is TileMapLayer layer && layer.Name.ToString().Contains("water", System.StringComparison.OrdinalIgnoreCase))
@@ -141,6 +187,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Checks whether the player body overlaps any cached water tile.
+	/// </summary>
+	/// <returns>True if the player is touching a water tile; otherwise, false.</returns>
 	private bool IsTouchingWater()
 	{
 		if (_playerBody == null || _waterLayers.Count == 0)
@@ -175,6 +225,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		return false;
 	}
 
+	/// <summary>
+	/// Checks for lethal water contact and out-of-bounds falls each physics tick.
+	/// </summary>
+	/// <param name="delta">Elapsed physics step time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		if (IsDead)
@@ -196,6 +250,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Updates death animation, invincibility visuals, and light healing each frame.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -210,21 +268,40 @@ public partial class PlayerHealth : Node2D, IDamageable
 		UpdateLightHealing(dt);
 	}
 
+	/// <summary>
+	/// Sets the world position used when respawning the player.
+	/// </summary>
+	/// <param name="position">New respawn position in world coordinates.</param>
 	public void SetSpawnPoint(Vector2 position)
 	{
 		_spawnPosition = position;
 	}
 
+	/// <summary>
+	/// Applies damage to the player with no explicit hit direction.
+	/// </summary>
+	/// <param name="amount">Number of hearts to deduct.</param>
 	public void TakeDamage(int amount)
 	{
 		TakeDamage(amount, Vector2.Zero, false);
 	}
 
+	/// <summary>
+	/// Applies damage to the player from the specified hit direction.
+	/// </summary>
+	/// <param name="amount">Number of hearts to deduct.</param>
+	/// <param name="hitDirection">Direction of the incoming hit for knockback.</param>
 	public void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		TakeDamage(amount, hitDirection, false);
 	}
 
+	/// <summary>
+	/// Applies damage to the player, optionally bypassing invincibility frames.
+	/// </summary>
+	/// <param name="amount">Number of hearts to deduct.</param>
+	/// <param name="hitDirection">Direction of the incoming hit for knockback.</param>
+	/// <param name="bypassInvincibility">True to ignore active invincibility frames.</param>
 	public void TakeDamage(int amount, Vector2 hitDirection, bool bypassInvincibility)
 	{
 		if (IsDead || amount <= 0)
@@ -256,6 +333,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		StartInvincibility(InvincibilityDuration, triggerGlitch: true);
 	}
 
+	/// <summary>
+	/// Restores up to the specified number of hearts and triggers heal feedback.
+	/// </summary>
+	/// <param name="amount">Number of hearts to restore.</param>
 	public void Heal(int amount)
 	{
 		if (IsDead || amount <= 0 || CurrentHearts >= MaxHearts)
@@ -276,6 +357,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Immediately kills the player and starts the death sequence.
+	/// </summary>
 	public void Kill()
 	{
 		if (IsDead)
@@ -290,6 +374,11 @@ public partial class PlayerHealth : Node2D, IDamageable
 		StartDeathSequence(Vector2.Up);
 	}
 
+	/// <summary>
+	/// Registers a healing light source overlapping the player.
+	/// </summary>
+	/// <param name="source">Light source node entered by the player.</param>
+	/// <param name="healDurationOverride">Optional custom seconds-per-heart duration.</param>
 	public void EnterLightSource(Node source, float healDurationOverride = -1.0f)
 	{
 		if (source == null)
@@ -307,6 +396,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Unregisters a healing light source when the player leaves it.
+	/// </summary>
+	/// <param name="source">Light source node exited by the player.</param>
 	public void ExitLightSource(Node source)
 	{
 		if (source == null)
@@ -324,6 +417,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Removes all active status debuff nodes and restores default movement flags.
+	/// </summary>
 	public void ClearAllStatusEffects()
 	{
 		if (_playerBody != null)
@@ -345,6 +441,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Restores player health, state, and controls at the current spawn point.
+	/// </summary>
 	public void Respawn()
 	{
 		ClearAllStatusEffects();
@@ -381,6 +480,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		EmitSignal(SignalName.PlayerRespawned, _spawnPosition);
 	}
 
+	/// <summary>
+	/// Finds the initial spawn position from scene markers or the player's starting position.
+	/// </summary>
+	/// <returns>Initial world spawn coordinates.</returns>
 	private Vector2 ResolveInitialSpawnPosition()
 	{
 		SceneTree tree = GetTree();
@@ -403,6 +506,11 @@ public partial class PlayerHealth : Node2D, IDamageable
 		return _playerBody != null ? _playerBody.GlobalPosition : GlobalPosition;
 	}
 
+	/// <summary>
+	/// Computes a normalized upward knockback vector from the incoming hit direction.
+	/// </summary>
+	/// <param name="hitDirection">Incoming hit vector, or zero to knock away from facing.</param>
+	/// <returns>Normalized knockback direction vector.</returns>
 	private Vector2 ResolveKnockbackDirection(Vector2 hitDirection)
 	{
 		float horizontalDir;
@@ -423,6 +531,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		return new Vector2(horizontalDir, -1.0f).Normalized();
 	}
 
+	/// <summary>
+	/// Applies a knockback velocity impulse to the player movement controller or body.
+	/// </summary>
+	/// <param name="knockbackDir">Normalized knockback direction.</param>
 	private void ApplyKnockback(Vector2 knockbackDir)
 	{
 		Vector2 impulse = new Vector2(
@@ -440,6 +552,11 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Starts temporary invincibility frames and optional glitch visual feedback.
+	/// </summary>
+	/// <param name="duration">Invincibility duration in seconds.</param>
+	/// <param name="triggerGlitch">True to play the brief damage glitch flicker.</param>
 	private void StartInvincibility(float duration, bool triggerGlitch)
 	{
 		_invincibilityRemaining = Mathf.Max(0.0f, duration);
@@ -447,6 +564,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		_glitchRemaining = triggerGlitch ? Mathf.Min(0.35f, duration) : 0.0f;
 	}
 
+	/// <summary>
+	/// Updates blinking, glitch jitter, and heal flash tint on the player sprite.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	private void UpdateInvincibilityVisuals(float dt)
 	{
 		if (_playerSprite == null)
@@ -509,6 +630,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Advances light-based healing timers and updates associated visual feedback.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	private void UpdateLightHealing(float dt)
 	{
 		PruneInvalidLightSources();
@@ -552,6 +677,12 @@ public partial class PlayerHealth : Node2D, IDamageable
 		UpdateLightVisualFeedback(dt, inLight, activelyHealing);
 	}
 
+	/// <summary>
+	/// Animates the healing aura and particle emitter while inside or leaving light.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
+	/// <param name="inLight">True if the player is currently inside a light source.</param>
+	/// <param name="activelyHealing">True if the player is currently regenerating hearts.</param>
 	private void UpdateLightVisualFeedback(float dt, bool inLight, bool activelyHealing)
 	{
 		if (_healingParticles != null)
@@ -595,6 +726,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Returns the shortest heal duration among all active light sources.
+	/// </summary>
+	/// <returns>Heal duration in seconds per heart, clamped to at least 0.1.</returns>
 	private float GetActiveHealDuration()
 	{
 		float best = HealDurationPerHeart;
@@ -612,6 +747,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 		return Mathf.Max(0.1f, best);
 	}
 
+	/// <summary>
+	/// Removes freed light source references from the active tracking dictionary.
+	/// </summary>
 	private void PruneInvalidLightSources()
 	{
 		if (_activeLightSources.Count == 0)
@@ -646,6 +784,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Resets the heal progress timer to zero and notifies listeners if changed.
+	/// </summary>
 	private void ResetHealProgress()
 	{
 		_healTimer = 0.0f;
@@ -656,6 +797,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Disables player controls and initializes the death animation sequence.
+	/// </summary>
+	/// <param name="knockbackDir">Direction used to choose the death spin orientation.</param>
 	private void StartDeathSequence(Vector2 knockbackDir)
 	{
 		IsDead = true;
@@ -706,6 +851,10 @@ public partial class PlayerHealth : Node2D, IDamageable
 		EmitSignal(SignalName.PlayerDied);
 	}
 
+	/// <summary>
+	/// Advances the two-stage death animation and triggers respawn upon completion.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	private void UpdateDeathAnimation(float dt)
 	{
 		_deathElapsed += dt;
@@ -749,6 +898,9 @@ public partial class PlayerHealth : Node2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Restores the player sprite's default transform, color, visibility, and idle animation.
+	/// </summary>
 	private void ResetSpriteVisuals()
 	{
 		if (_playerSprite == null)

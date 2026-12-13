@@ -3,32 +3,27 @@ using System.Collections.Generic;
 using Godot;
 
 /// <summary>
-/// Final Boss: ChatGBD ("Generative Bug Destroyer").
-/// - Uses chadgibd.png sprite (menacing AI core + floating Master-Hands).
-/// - Core Loop: 2.5-2.9s Prompting Pause (Dev prompts -> funny ChatGBD reply, damage window!)
-///   -> Attack -> Context-Switch Teleport around the arena.
-/// - Attacks:
-///   1. PromptRing / DoublePromptRing (code prompts spawned around the moth & fired bundled inward)
-///   2. TokenStream (word-by-word code projectiles)
-///   3. HallucinationBurst (half flickering fake hallucinations, half real bundled shots)
-///   4. NetworkErrorBoxes (Phase 2 blinking retro error popups that explode)
-///   5. Thinking Attack (locks in place inside a protective Shield Bubble, spawns shootable Thought Bubbles,
-///      and continuously heals HP until all Thought Bubbles are destroyed!)
-///   6. Prompt Attack (types a lethal Ultra Prompt in a shootable Prompt Box; boss remains VULNERABLE!
-///      Player must choose: destroy the Prompt to cancel the Ultra Attack that drops the moth to 1 HP / kills,
-///      OR greedily attack ChatGBD directly!)
+/// Final boss enemy representing ChatGBD with multi-phase prompt, shield, token, and error-popup attacks.
 /// </summary>
 [Tool]
 public partial class ChatGbdBoss : EnemyBase
 {
 	private const string DefaultFontPath = "res://assets/fonts/PeaberryDoublespace.ttf";
-	private const string DefaultTexturePath = "res://assets/enemies/chadgibd.png";
+	private const string DefaultTexturePath = "res://assets/enemies/boss/chadgibd.png";
 
 	public override EnemyType EnemyKind => EnemyType.MouseCursor;
 
+	/// <summary>
+	/// Emitted when the boss or developer sends a dialogue prompt line to the HUD.
+	/// </summary>
+	/// <param name="speaker">Name of the speaking character.</param>
+	/// <param name="text">Dialogue line to display.</param>
 	[Signal]
 	public delegate void PromptMessageEmittedEventHandler(string speaker, string text);
 
+	/// <summary>
+	/// Emitted when ChatGBD transitions into its second phase.
+	/// </summary>
 	[Signal]
 	public delegate void PhaseTwoEnteredEventHandler();
 
@@ -37,6 +32,9 @@ public partial class ChatGbdBoss : EnemyBase
 	[Export] public int BossMaxHpOverride { get; set; } = 48;
 	[Export] public PackedScene CodeProjectileScene { get; set; }
 
+	/// <summary>
+	/// Represents the high-level behavior states of the ChatGBD boss.
+	/// </summary>
 	private enum BossState
 	{
 		Prompting,
@@ -47,6 +45,9 @@ public partial class ChatGbdBoss : EnemyBase
 		Stunned
 	}
 
+	/// <summary>
+	/// Identifies the attack patterns ChatGBD can execute.
+	/// </summary>
 	private enum AttackPattern
 	{
 		PromptRing,
@@ -171,6 +172,11 @@ public partial class ChatGbdBoss : EnemyBase
 	private ColorRect _ultraScreenFlash;
 	private float _bossHpFullWidth = 286.0f;
 
+	/// <summary>
+	/// Sets the world-space rectangular bounds used for boss teleportation and positioning.
+	/// </summary>
+	/// <param name="minWorldPos">Top-left minimum world coordinates of the arena.</param>
+	/// <param name="maxWorldPos">Bottom-right maximum world coordinates of the arena.</param>
 	public void SetArenaBounds(Vector2 minWorldPos, Vector2 maxWorldPos)
 	{
 		_arenaMin = minWorldPos;
@@ -178,6 +184,9 @@ public partial class ChatGbdBoss : EnemyBase
 		_hasCustomArenaBounds = true;
 	}
 
+	/// <summary>
+	/// Configures boss stats, arena bounds, animated rig, HUD, and opening prompt state.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		int targetHp = BossMaxHpOverride > 0 ? BossMaxHpOverride : (IsProMode ? 64 : 48);
@@ -214,6 +223,9 @@ public partial class ChatGbdBoss : EnemyBase
 		EnterPromptingState(isOpening: true);
 	}
 
+	/// <summary>
+	/// Splits the boss sprite texture into animated head and hand sprite nodes.
+	/// </summary>
 	private void SetupAnimatedBossRig()
 	{
 		Texture2D tex = EnemyTexture ?? GD.Load<Texture2D>(DefaultTexturePath);
@@ -267,12 +279,24 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Returns the color used for the boss death burst effect based on the active phase.
+	/// </summary>
+	/// <returns>The death burst particle tint color.</returns>
 	protected override Color GetDeathBurstColor() => IsPhaseTwo
 		? new Color(1.0f, 0.28f, 0.44f, 1.0f)
 		: new Color(0.24f, 0.96f, 0.74f, 1.0f);
 
+	/// <summary>
+	/// Returns the scale multiplier for the boss death burst effect.
+	/// </summary>
+	/// <returns>The burst scale multiplier.</returns>
 	protected override float GetDeathBurstScale() => 2.3f;
 
+	/// <summary>
+	/// Returns the resting modulate color for the boss based on state, phase, and pro mode.
+	/// </summary>
+	/// <returns>The sprite modulate color.</returns>
 	protected override Color GetDefaultModulate()
 	{
 		if (_state == BossState.Stunned)
@@ -292,6 +316,11 @@ public partial class ChatGbdBoss : EnemyBase
 		return IsProMode ? new Vector2(1, 1) == Vector2.One ? new Color(0.92f, 1.08f, 1.18f, 1.0f) : Colors.White : Colors.White;
 	}
 
+	/// <summary>
+	/// Applies incoming damage unless shielded, triggers phase two at half health, and updates the boss HUD.
+	/// </summary>
+	/// <param name="amount">Damage points to inflict.</param>
+	/// <param name="hitDirection">Normalized direction of the incoming attack.</param>
 	public override void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
@@ -325,6 +354,9 @@ public partial class ChatGbdBoss : EnemyBase
 		UpdateBossHud();
 	}
 
+	/// <summary>
+	/// Clears active hazards and transitions the boss into its salty second phase.
+	/// </summary>
 	private void OnPhaseTwoTransitionDeferred()
 	{
 		if (CurrentHp <= 0)
@@ -347,6 +379,10 @@ public partial class ChatGbdBoss : EnemyBase
 		UpdateBossHud();
 	}
 
+	/// <summary>
+	/// Advances boss timers, hover animation, rig motion, active state machine logic, and visuals.
+	/// </summary>
+	/// <param name="dt">Physics timestep in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		_animTime += dt;
@@ -407,12 +443,21 @@ public partial class ChatGbdBoss : EnemyBase
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Triggers a temporary hand-gesture animation on the specified or alternating side.
+	/// </summary>
+	/// <param name="side">Hand side selector (-1 for left, 1 for right, or 0 to alternate).</param>
+	/// <param name="duration">Duration of the gesture in seconds.</param>
 	private void TriggerHandGesture(int side = 0, float duration = 0.24f)
 	{
 		_handActionTimer = duration;
 		_handActionSide = side == 0 ? -_handActionSide : side;
 	}
 
+	/// <summary>
+	/// Animates the head and hand sprites according to the current boss state and attack pattern.
+	/// </summary>
+	/// <param name="dt">Elapsed time in seconds.</param>
 	private void UpdateBossRigAnimation(float dt)
 	{
 		if (_handActionTimer > 0.0f)
@@ -543,6 +588,10 @@ public partial class ChatGbdBoss : EnemyBase
 		_rightHandSprite.Modulate = rigMod;
 	}
 
+	/// <summary>
+	/// Enters the prompting vulnerability window and emits developer banter dialogue.
+	/// </summary>
+	/// <param name="isOpening">Whether this is the initial encounter prompt.</param>
 	private void EnterPromptingState(bool isOpening = false)
 	{
 		_state = BossState.Prompting;
@@ -587,6 +636,10 @@ public partial class ChatGbdBoss : EnemyBase
 		SetFloatingStatus("DEV PROMPTING...", new Color(0.55f, 0.98f, 0.84f, 1.0f));
 	}
 
+	/// <summary>
+	/// Updates the prompting pause timer, emits the delayed AI reply, and starts the next attack.
+	/// </summary>
+	/// <param name="dt">Elapsed time in seconds.</param>
 	private void ProcessPrompting(float dt)
 	{
 		_stateTimer -= dt;
@@ -611,6 +664,9 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Selects a new arena destination and begins the context-switch teleport telegraph.
+	/// </summary>
 	private void EnterTeleportState()
 	{
 		_state = BossState.Teleporting;
@@ -620,6 +676,10 @@ public partial class ChatGbdBoss : EnemyBase
 		SetFloatingStatus("CONTEXT SWITCH", new Color(0.52f, 0.90f, 1.0f, 1.0f));
 	}
 
+	/// <summary>
+	/// Counts down the teleport telegraph, warps to the target position, and returns to prompting.
+	/// </summary>
+	/// <param name="dt">Elapsed time in seconds.</param>
 	private void ProcessTeleporting(float dt)
 	{
 		_stateTimer -= dt;
@@ -637,6 +697,10 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Samples candidate arena positions and picks a well-spaced teleport destination.
+	/// </summary>
+	/// <returns>The chosen world-space teleport destination.</returns>
 	private Vector2 PickTeleportSpot()
 	{
 		Node2D player = GetActivePlayer();
@@ -668,6 +732,9 @@ public partial class ChatGbdBoss : EnemyBase
 		return best;
 	}
 
+	/// <summary>
+	/// Selects and initiates the next regular or special attack pattern.
+	/// </summary>
 	private void StartNextAttack()
 	{
 		_attackStep = 0;
@@ -759,6 +826,9 @@ public partial class ChatGbdBoss : EnemyBase
 	// =========================================================================
 	// SPECIAL ATTACK 1: THINKING ATTACK (Shield Bubble + Heal + Shootable Thought Bubbles)
 	// =========================================================================
+	/// <summary>
+	/// Locks the boss inside a healing shield and spawns shootable thought bubbles.
+	/// </summary>
 	private void StartThinkingAttack()
 	{
 		ClearSpecialNodes();
@@ -801,6 +871,10 @@ public partial class ChatGbdBoss : EnemyBase
 			"\"Hold on... Deep Thinking mode active! My shield heals me—don't pop my Thought Bubbles!\"");
 	}
 
+	/// <summary>
+	/// Heals the boss periodically while thought bubbles remain, or stuns the boss once all are popped.
+	/// </summary>
+	/// <param name="dt">Elapsed time in seconds.</param>
 	private void ProcessThinking(float dt)
 	{
 		_thinkingMaxTimer -= dt;
@@ -851,6 +925,10 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Removes a destroyed thought bubble from tracking and spawns a pop burst effect.
+	/// </summary>
+	/// <param name="bubble">Thought bubble instance that was popped.</param>
 	private void OnThoughtBubblePopped(ChatGbdThoughtBubble bubble)
 	{
 		_thoughtBubbles.Remove(bubble);
@@ -860,6 +938,9 @@ public partial class ChatGbdBoss : EnemyBase
 	// =========================================================================
 	// SPECIAL ATTACK 2: PROMPT ATTACK (Shootable Prompt Box vs Attack Boss Directly!)
 	// =========================================================================
+	/// <summary>
+	/// Spawns a shootable ultra-prompt window while keeping the boss vulnerable to direct attacks.
+	/// </summary>
 	private void StartPromptChargeAttack()
 	{
 		ClearSpecialNodes();
@@ -902,6 +983,10 @@ public partial class ChatGbdBoss : EnemyBase
 			"\"Writing ULTRA PROMPT! Destroy the Prompt Box before it finishes—or try rushing me down!\"");
 	}
 
+	/// <summary>
+	/// Monitors the active ultra-prompt window and transitions to teleporting if it disappears.
+	/// </summary>
+	/// <param name="dt">Elapsed time in seconds.</param>
 	private void ProcessPromptCharge(float dt)
 	{
 		if (_activePromptTarget == null || !GodotObject.IsInstanceValid(_activePromptTarget))
@@ -913,6 +998,9 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Cancels the ultra prompt and briefly stuns the boss when its prompt box is destroyed.
+	/// </summary>
 	private void OnPromptTargetDestroyed()
 	{
 		_activePromptTarget = null;
@@ -924,6 +1012,9 @@ public partial class ChatGbdBoss : EnemyBase
 			"\"NOOO! You deleted my Ultra Prompt right before I hit Enter!!\"");
 	}
 
+	/// <summary>
+	/// Executes the lethal ultra prompt against the player when charging finishes uninterrupted.
+	/// </summary>
 	private void OnPromptUltraTriggered()
 	{
 		_activePromptTarget = null;
@@ -954,6 +1045,11 @@ public partial class ChatGbdBoss : EnemyBase
 		EnterTeleportState();
 	}
 
+	/// <summary>
+	/// Steps through the active non-special attack pattern against the current player target.
+	/// </summary>
+	/// <param name="dt">Elapsed time in seconds.</param>
+	/// <param name="player">Active player node, or null if unavailable.</param>
 	private void ProcessAttacking(float dt, Node2D player)
 	{
 		if (player == null)
@@ -1060,6 +1156,16 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Spawns a ring of prompt projectiles around a center point that aim inward after a windup.
+	/// </summary>
+	/// <param name="center">World-space center of the ring.</param>
+	/// <param name="count">Number of projectiles in the ring.</param>
+	/// <param name="radius">Spawn radius around the center point.</param>
+	/// <param name="windup">Delay in seconds before projectiles launch.</param>
+	/// <param name="speed">Travel speed after launch.</param>
+	/// <param name="withFakes">Whether alternating projectiles are harmless hallucinations.</param>
+	/// <param name="angleOffset">Initial angular offset in radians.</param>
 	private void SpawnPromptRingAround(Vector2 center, int count, float radius, float windup, float speed, bool withFakes, float angleOffset = 0.0f)
 	{
 		Node parent = GetParent() ?? GetTree().Root;
@@ -1085,6 +1191,11 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Fires a single code token projectile aimed toward the player with slight angular spread.
+	/// </summary>
+	/// <param name="targetPos">Target world position to aim toward.</param>
+	/// <param name="index">Sequential token index used to pick the snippet and hand gesture.</param>
 	private void FireSingleStreamToken(Vector2 targetPos, int index)
 	{
 		if (CodeProjectileScene == null)
@@ -1112,6 +1223,10 @@ public partial class ChatGbdBoss : EnemyBase
 		proj.GlobalPosition = GlobalPosition + aimDir * 14.0f;
 	}
 
+	/// <summary>
+	/// Spawns a delayed exploding network-error popup hazard at the given world position.
+	/// </summary>
+	/// <param name="worldPos">World position where the popup appears.</param>
 	private void SpawnNetworkErrorBox(Vector2 worldPos)
 	{
 		Node parent = GetParent() ?? GetTree().Root;
@@ -1136,6 +1251,9 @@ public partial class ChatGbdBoss : EnemyBase
 		parent.AddChild(popup);
 	}
 
+	/// <summary>
+	/// Frees all active thought bubbles and any active ultra-prompt window.
+	/// </summary>
 	private void ClearSpecialNodes()
 	{
 		foreach (ChatGbdThoughtBubble b in _thoughtBubbles)
@@ -1154,6 +1272,10 @@ public partial class ChatGbdBoss : EnemyBase
 		_activePromptTarget = null;
 	}
 
+	/// <summary>
+	/// Cleans up boss hazards and HUD elements before running base enemy death handling.
+	/// </summary>
+	/// <param name="hitDirection">Direction of the fatal hit.</param>
 	protected override void Die(Vector2 hitDirection)
 	{
 		ClearSpecialNodes();
@@ -1173,6 +1295,12 @@ public partial class ChatGbdBoss : EnemyBase
 		base.Die(hitDirection);
 	}
 
+	/// <summary>
+	/// Spawns a colored burst visual effect at the given world position.
+	/// </summary>
+	/// <param name="pos">World position for the burst.</param>
+	/// <param name="color">Tint color for the burst.</param>
+	/// <param name="scale">Scale multiplier for the burst.</param>
 	private void SpawnBurstFx(Vector2 pos, Color color, float scale)
 	{
 		if (HitEffectScene == null)
@@ -1193,6 +1321,11 @@ public partial class ChatGbdBoss : EnemyBase
 		fx.GlobalPosition = pos;
 	}
 
+	/// <summary>
+	/// Updates the floating status text and font color above the boss.
+	/// </summary>
+	/// <param name="text">Status text to display.</param>
+	/// <param name="color">Font color for the status label.</param>
 	private void SetFloatingStatus(string text, Color color)
 	{
 		if (_statusLabel == null)
@@ -1204,6 +1337,9 @@ public partial class ChatGbdBoss : EnemyBase
 		_statusLabel.Visible = !string.IsNullOrEmpty(text);
 	}
 
+	/// <summary>
+	/// Creates and styles the floating status label positioned above the boss.
+	/// </summary>
 	private void BuildStatusLabel()
 	{
 		FontFile font = GD.Load<FontFile>(DefaultFontPath);
@@ -1225,6 +1361,9 @@ public partial class ChatGbdBoss : EnemyBase
 		AddChild(_statusLabel);
 	}
 
+	/// <summary>
+	/// Builds the top-center boss health bar HUD and full-screen ultra flash overlay.
+	/// </summary>
 	private void BuildBossHud()
 	{
 		FontFile font = GD.Load<FontFile>(DefaultFontPath);
@@ -1312,6 +1451,9 @@ public partial class ChatGbdBoss : EnemyBase
 		AddChild(_bossHud);
 	}
 
+	/// <summary>
+	/// Updates the boss HUD title tag, health bar width, and state-dependent colors.
+	/// </summary>
 	private void UpdateBossHud()
 	{
 		if (_bossTitleLabel != null)
@@ -1344,6 +1486,9 @@ public partial class ChatGbdBoss : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Draws state-specific pixel-art overlays including the shield bubble, typing indicator, beams, and teleport preview.
+	/// </summary>
 	public override void _Draw()
 	{
 		base._Draw();
@@ -1446,13 +1591,16 @@ public partial class ChatGbdBoss : EnemyBase
 }
 
 /// <summary>
-/// Shootable Thought Bubble spawned during ChatGBD's Thinking Attack.
-/// Destroy all Thought Bubbles to shatter ChatGBD's protective shield & stop it from healing!
+/// Shootable thought bubble spawned during ChatGBD's Thinking attack to sustain its protective shield.
 /// </summary>
 public partial class ChatGbdThoughtBubble : StaticBody2D, IDamageable
 {
 	private const string DefaultFontPath = "res://assets/fonts/PeaberryDoublespace.ttf";
 
+	/// <summary>
+	/// Emitted when this thought bubble is destroyed by player damage.
+	/// </summary>
+	/// <param name="bubble">The thought bubble instance that popped.</param>
 	[Signal]
 	public delegate void PoppedEventHandler(ChatGbdThoughtBubble bubble);
 
@@ -1464,6 +1612,12 @@ public partial class ChatGbdThoughtBubble : StaticBody2D, IDamageable
 	private Vector2 _basePos;
 	private bool _hasBasePos;
 
+	/// <summary>
+	/// Configures the thought bubble label text and hit points.
+	/// </summary>
+	/// <param name="text">Short label displayed inside the bubble.</param>
+	/// <param name="hp">Initial hit points required to pop the bubble.</param>
+	/// <param name="originBossPos">Originating boss world position.</param>
 	public void Initialize(string text, int hp, Vector2 originBossPos)
 	{
 		_text = text;
@@ -1471,6 +1625,9 @@ public partial class ChatGbdThoughtBubble : StaticBody2D, IDamageable
 		_maxHp = _hp;
 	}
 
+	/// <summary>
+	/// Sets up collision, hazard grouping, and the centered label for the thought bubble.
+	/// </summary>
 	public override void _Ready()
 	{
 		AddToGroup("chatgbd_hazards");
@@ -1501,6 +1658,10 @@ public partial class ChatGbdThoughtBubble : StaticBody2D, IDamageable
 		AddChild(lbl);
 	}
 
+	/// <summary>
+	/// Updates the bubble's bobbing motion, hit flash timer, and redraw state.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -1519,6 +1680,11 @@ public partial class ChatGbdThoughtBubble : StaticBody2D, IDamageable
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Reduces bubble health and schedules destruction once depleted.
+	/// </summary>
+	/// <param name="amount">Damage points to apply.</param>
+	/// <param name="hitDirection">Direction of the incoming hit.</param>
 	public void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (_hp <= 0 || amount <= 0)
@@ -1534,12 +1700,18 @@ public partial class ChatGbdThoughtBubble : StaticBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Emits the popped signal and frees the thought bubble node.
+	/// </summary>
 	private void PopDeferred()
 	{
 		EmitSignal(SignalName.Popped, this);
 		QueueFree();
 	}
 
+	/// <summary>
+	/// Renders the pixel-art cloud thought bubble and remaining health pips.
+	/// </summary>
 	public override void _Draw()
 	{
 		Color fill = _flashTimer > 0.0f
@@ -1569,16 +1741,21 @@ public partial class ChatGbdThoughtBubble : StaticBody2D, IDamageable
 }
 
 /// <summary>
-/// Shootable Prompt Window typed by ChatGBD during the Prompt Attack.
-/// Destroy it before the danger bar reaches 100% to cancel the Ultra Attack (or risk rushing ChatGBD directly!).
+/// Shootable prompt window that charges ChatGBD's lethal ultra attack unless destroyed in time.
 /// </summary>
 public partial class ChatGbdPromptTarget : StaticBody2D, IDamageable
 {
 	private const string DefaultFontPath = "res://assets/fonts/PeaberryDoublespace.ttf";
 
+	/// <summary>
+	/// Emitted when the prompt window is destroyed by player damage before finishing.
+	/// </summary>
 	[Signal]
 	public delegate void DestroyedEventHandler();
 
+	/// <summary>
+	/// Emitted when the prompt window finishes typing and triggers the ultra attack.
+	/// </summary>
 	[Signal]
 	public delegate void ChargeCompletedEventHandler();
 
@@ -1593,6 +1770,12 @@ public partial class ChatGbdPromptTarget : StaticBody2D, IDamageable
 	private Label _hintLabel;
 	private readonly Vector2 _size = new Vector2(106.0f, 30.0f);
 
+	/// <summary>
+	/// Configures the typed command text, hit points, and total charge duration.
+	/// </summary>
+	/// <param name="commandText">Command string revealed progressively while charging.</param>
+	/// <param name="hp">Initial hit points required to destroy the prompt window.</param>
+	/// <param name="duration">Total charge time in seconds before execution.</param>
 	public void Initialize(string commandText, int hp, float duration)
 	{
 		_fullCommand = commandText;
@@ -1601,6 +1784,9 @@ public partial class ChatGbdPromptTarget : StaticBody2D, IDamageable
 		_duration = Mathf.Max(2.0f, duration);
 	}
 
+	/// <summary>
+	/// Creates collision bounds and styled hint and command labels for the prompt window.
+	/// </summary>
 	public override void _Ready()
 	{
 		AddToGroup("chatgbd_hazards");
@@ -1650,6 +1836,10 @@ public partial class ChatGbdPromptTarget : StaticBody2D, IDamageable
 		AddChild(_cmdLabel);
 	}
 
+	/// <summary>
+	/// Advances command typing and countdown progress, emitting completion when the timer expires.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		if (_resolved)
@@ -1688,6 +1878,11 @@ public partial class ChatGbdPromptTarget : StaticBody2D, IDamageable
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Applies player damage to the prompt window and schedules destruction at zero health.
+	/// </summary>
+	/// <param name="amount">Damage points to apply.</param>
+	/// <param name="hitDirection">Direction of the incoming hit.</param>
 	public void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (_resolved || amount <= 0)
@@ -1704,12 +1899,18 @@ public partial class ChatGbdPromptTarget : StaticBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Emits the destroyed signal and frees the prompt window node.
+	/// </summary>
 	private void DestroyDeferred()
 	{
 		EmitSignal(SignalName.Destroyed);
 		QueueFree();
 	}
 
+	/// <summary>
+	/// Draws the pulsing prompt window frame and its ultra-charge progress bar.
+	/// </summary>
 	public override void _Draw()
 	{
 		Rect2 box = new Rect2(-_size * 0.5f, _size);
@@ -1735,9 +1936,7 @@ public partial class ChatGbdPromptTarget : StaticBody2D, IDamageable
 }
 
 /// <summary>
-/// A code/prompt snippet spawned in a ring around the player.
-/// Hovers with a thin aim-line inward during Windup, then all snippets fire bundled simultaneously!
-/// Fake "Hallucination" snippets flicker violet and puff harmlessly instead of firing.
+/// Code-snippet projectile spawned in a ring around the player that fires inward after a telegraph windup.
 /// </summary>
 public partial class PromptRingProjectile : Area2D
 {
@@ -1756,6 +1955,16 @@ public partial class PromptRingProjectile : Area2D
 	private float _animTime;
 	private CollisionShape2D _collision;
 
+	/// <summary>
+	/// Configures the prompt projectile's text, trajectory, timing, and hallucination or phase-two styling.
+	/// </summary>
+	/// <param name="text">Code snippet displayed on the projectile.</param>
+	/// <param name="spawnPos">Initial world spawn position.</param>
+	/// <param name="targetCenter">Center world position aimed at when firing.</param>
+	/// <param name="windup">Telegraph delay in seconds before firing.</param>
+	/// <param name="speed">Movement speed in pixels per second after launch.</param>
+	/// <param name="isFake">Whether this projectile is a harmless hallucination.</param>
+	/// <param name="isSalty">Whether phase-two salty styling should be applied.</param>
 	public void Initialize(string text, Vector2 spawnPos, Vector2 targetCenter, float windup, float speed, bool isFake, bool isSalty)
 	{
 		_text = text;
@@ -1773,6 +1982,9 @@ public partial class PromptRingProjectile : Area2D
 		_isSalty = isSalty;
 	}
 
+	/// <summary>
+	/// Sets up collision, snippet label, and body-entered signal for the prompt projectile.
+	/// </summary>
 	public override void _Ready()
 	{
 		AddToGroup("chatgbd_hazards");
@@ -1812,6 +2024,10 @@ public partial class PromptRingProjectile : Area2D
 		BodyEntered += OnBodyEntered;
 	}
 
+	/// <summary>
+	/// Handles windup flickering, launches real projectiles inward, and frees expired instances.
+	/// </summary>
+	/// <param name="delta">Physics timestep in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -1850,6 +2066,10 @@ public partial class PromptRingProjectile : Area2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Damages the player and frees the projectile upon collision.
+	/// </summary>
+	/// <param name="body">Physics body that entered the projectile area.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		if (body == null || !body.IsInGroup("player"))
@@ -1864,6 +2084,9 @@ public partial class PromptRingProjectile : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Renders the prompt chip border and inward telegraph aim line during windup.
+	/// </summary>
 	public override void _Draw()
 	{
 		Color frameCol = _isFake
@@ -1884,8 +2107,7 @@ public partial class PromptRingProjectile : Area2D
 }
 
 /// <summary>
-/// Phase 2 "Network Error" popup box hazard.
-/// Blinks at target location with a clear retro error window, then explodes in a compact blast!
+/// Phase-two error popup hazard that blinks at a target location before exploding.
 /// </summary>
 public partial class NetworkErrorPopupHazard : Area2D
 {
@@ -1900,6 +2122,12 @@ public partial class NetworkErrorPopupHazard : Area2D
 	private float _animTime;
 	private readonly Vector2 _boxSize = new Vector2(56.0f, 28.0f);
 
+	/// <summary>
+	/// Configures the error popup's position, title text, and detonation delay.
+	/// </summary>
+	/// <param name="worldPos">World position where the popup spawns.</param>
+	/// <param name="title">Error title displayed inside the popup.</param>
+	/// <param name="delay">Telegraph delay in seconds before exploding.</param>
 	public void Initialize(Vector2 worldPos, string title, float delay)
 	{
 		GlobalPosition = worldPos;
@@ -1908,6 +2136,9 @@ public partial class NetworkErrorPopupHazard : Area2D
 		_maxDelay = Mathf.Max(0.15f, delay);
 	}
 
+	/// <summary>
+	/// Sets up collision bounds, error title label, and overlap detection for the popup hazard.
+	/// </summary>
 	public override void _Ready()
 	{
 		AddToGroup("chatgbd_hazards");
@@ -1943,6 +2174,10 @@ public partial class NetworkErrorPopupHazard : Area2D
 		BodyEntered += OnBodyEntered;
 	}
 
+	/// <summary>
+	/// Counts down the warning delay, triggers the explosion hitbox, and frees the hazard afterward.
+	/// </summary>
+	/// <param name="delta">Physics timestep in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -1974,11 +2209,19 @@ public partial class NetworkErrorPopupHazard : Area2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Handles a body entering the exploding popup blast area.
+	/// </summary>
+	/// <param name="body">Physics body that entered the hazard area.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		TryDamagePlayer(body);
 	}
 
+	/// <summary>
+	/// Inflicts damage once if the overlapping body is the player.
+	/// </summary>
+	/// <param name="body">Candidate physics body to damage.</param>
 	private void TryDamagePlayer(Node2D body)
 	{
 		if (_hitPlayer || body == null || !body.IsInGroup("player"))
@@ -1999,6 +2242,9 @@ public partial class NetworkErrorPopupHazard : Area2D
 		health.TakeDamage(1, knock);
 	}
 
+	/// <summary>
+	/// Draws the blinking error popup warning box or its explosion flash.
+	/// </summary>
 	public override void _Draw()
 	{
 		Rect2 rect = new Rect2(-_boxSize * 0.5f, _boxSize);

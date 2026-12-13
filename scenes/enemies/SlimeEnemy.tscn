@@ -1,8 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/enemies/SlimeEnemy.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/enemies/slime_idle.png" id="2_idle"]
-[ext_resource type="Texture2D" path="res://assets/enemies/slime_jump.png" id="3_jump"]
+[ext_resource type="Texture2D" path="res://assets/enemies/slime/slime_idle.png" id="2_idle"]
+[ext_resource type="Texture2D" path="res://assets/enemies/slime/slime_jump.png" id="3_jump"]
 [ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="4_hit"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_idle_0"]

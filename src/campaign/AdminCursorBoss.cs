@@ -3,14 +3,18 @@ using Godot;
 /// <summary>
 /// Level 5 Final Boss: ADMIN CURSOR // SYSTEM KERNEL.
 /// Extends MouseCursorEnemy with a dedicated Boss HP HUD, 3 escalating phases,
-/// and interactive Shield Phases (Read-Only & Final Override) where the player must
-/// destroy security pylons or hack the override terminal to shatter its shield!
+/// and interactive Shield Phases (Read-Only &amp; Final Override) where the player must
+/// destroy security pylons or hack the override terminal to shatter its shield.
 /// </summary>
 public partial class AdminCursorBoss : MouseCursorEnemy
 {
 	private const string DefaultFontPath = "res://assets/fonts/PeaberryDoublespace.ttf";
-	private const string DefaultCursorTexturePath = "res://assets/enemies/mouse_cursor.png";
+	private const string DefaultCursorTexturePath = "res://assets/enemies/cursor/mouse_cursor.png";
 
+	/// <summary>
+	/// Emitted when the boss enters a shielded phase requiring task completion.
+	/// </summary>
+	/// <param name="phaseNumber">The boss phase number that activated the shield.</param>
 	[Signal]
 	public delegate void ShieldPhaseTriggeredEventHandler(int phaseNumber);
 
@@ -29,6 +33,9 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 	private ColorRect _bossHpFill;
 	private float _bossHpFullWidth = 286.0f;
 
+	/// <summary>
+	/// Initializes boss stats, collision layers, visuals, and the boss HUD.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		// Configure boss-tier stats and larger visual presence
@@ -55,6 +62,11 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		UpdateBossHud();
 	}
 
+	/// <summary>
+	/// Applies incoming damage, deflecting hits while shielded and triggering phase shields at HP thresholds.
+	/// </summary>
+	/// <param name="amount">Damage amount to apply.</param>
+	/// <param name="hitDirection">Direction vector of the incoming hit.</param>
 	public override void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (IsShielded)
@@ -87,6 +99,9 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		UpdateBossHud();
 	}
 
+	/// <summary>
+	/// Shatters the active boss shield, briefly stuns the boss, and applies bonus shatter damage.
+	/// </summary>
 	public void BreakShield()
 	{
 		if (!IsShielded)
@@ -118,6 +133,10 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		}
 	}
 
+	/// <summary>
+	/// Advances shield animation, stun countdown, boss movement, and HUD updates each physics tick.
+	/// </summary>
+	/// <param name="dt">Elapsed physics delta time in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		_shieldAnimTime += dt;
@@ -133,6 +152,10 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		UpdateBossHud();
 	}
 
+	/// <summary>
+	/// Hides the boss HUD and executes standard enemy death behavior.
+	/// </summary>
+	/// <param name="hitDirection">Direction vector of the fatal hit.</param>
 	protected override void Die(Vector2 hitDirection)
 	{
 		if (_bossHud != null)
@@ -142,6 +165,10 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		base.Die(hitDirection);
 	}
 
+	/// <summary>
+	/// Enables the boss shield and schedules the deferred shield phase signal.
+	/// </summary>
+	/// <param name="phase">The boss phase number triggering the shield.</param>
 	private void ActivateShield(int phase)
 	{
 		IsShielded = true;
@@ -150,11 +177,18 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		CallDeferred(nameof(EmitShieldPhaseDeferred), phase);
 	}
 
+	/// <summary>
+	/// Emits the shield phase signal outside the physics query flush.
+	/// </summary>
+	/// <param name="phase">The boss phase number to report.</param>
 	private void EmitShieldPhaseDeferred(int phase)
 	{
 		EmitSignal(SignalName.ShieldPhaseTriggered, phase);
 	}
 
+	/// <summary>
+	/// Spawns a cyan deflect spark effect when an attack hits the active shield.
+	/// </summary>
 	private void SpawnShieldDeflectSpark()
 	{
 		if (HitEffectScene == null)
@@ -175,6 +209,9 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		fx.GlobalPosition = GlobalPosition;
 	}
 
+	/// <summary>
+	/// Constructs the top-center boss title and health bar HUD overlay.
+	/// </summary>
 	private void BuildBossHud()
 	{
 		FontFile font = GD.Load<FontFile>(DefaultFontPath);
@@ -253,6 +290,9 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		AddChild(_bossHud);
 	}
 
+	/// <summary>
+	/// Refreshes the boss HUD title text, health bar width, and phase color.
+	/// </summary>
 	private void UpdateBossHud()
 	{
 		if (_bossTitleLabel != null)
@@ -273,6 +313,9 @@ public partial class AdminCursorBoss : MouseCursorEnemy
 		}
 	}
 
+	/// <summary>
+	/// Draws the boss aura and the hexagonal barrier while shielded.
+	/// </summary>
 	public override void _Draw()
 	{
 		base._Draw();

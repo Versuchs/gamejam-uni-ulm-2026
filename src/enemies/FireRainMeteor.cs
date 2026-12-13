@@ -1,5 +1,8 @@
 using Godot;
 
+/// <summary>
+/// Telegraphed falling fire meteor hazard that damages the player on impact.
+/// </summary>
 public partial class FireRainMeteor : Node2D
 {
 	private const string DefaultHitEffectPath = "res://scenes/player/HitEffect.tscn";
@@ -16,12 +19,20 @@ public partial class FireRainMeteor : Node2D
 	private Vector2[] _sparkDirs;
 	private PackedScene _hitEffectScene;
 
+	/// <summary>
+	/// Configures the meteor's impact damage and pre-impact warning duration.
+	/// </summary>
+	/// <param name="damage">Damage dealt to the player if caught in the impact zone.</param>
+	/// <param name="warningDuration">Telegraph warning duration in seconds before impact.</param>
 	public void Initialize(int damage, float warningDuration = 0.68f)
 	{
 		Damage = damage;
 		WarningDuration = Mathf.Max(0.25f, warningDuration);
 	}
 
+	/// <summary>
+	/// Loads the impact hit effect and randomizes spark trajectories for the eruption.
+	/// </summary>
 	public override void _Ready()
 	{
 		ZIndex = 7;
@@ -35,6 +46,10 @@ public partial class FireRainMeteor : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Advances the warning or impact timer, triggering impact and cleanup at completion.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -60,6 +75,9 @@ public partial class FireRainMeteor : Node2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Checks whether the player is inside the impact radius, deals damage, and spawns a burst effect.
+	/// </summary>
 	private void TriggerImpact()
 	{
 		_impacted = true;
@@ -95,6 +113,9 @@ public partial class FireRainMeteor : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Draws the ground telegraph, falling fireball, or post-impact fiery eruption.
+	/// </summary>
 	public override void _Draw()
 	{
 		if (!_impacted)

@@ -3,9 +3,9 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// Unified campaign HUD & overlay manager for all 5 levels:
+/// Unified campaign HUD &amp; overlay manager for all 5 levels:
 /// - Top-right objective checklist, timer, and target direction arrow
-/// - Bottom story dialogue & live non-blocking radio messages
+/// - Bottom story dialogue &amp; live non-blocking radio messages
 /// - Top-center event toasts (Checkpoints, Tasks, Portal Unlocked)
 /// - Pause menu (ESC), Level Complete overlay, and Final PatchNotes V2.0.0 Victory screen
 /// </summary>
@@ -13,14 +13,28 @@ public partial class CampaignHud : CanvasLayer
 {
 	private const string FontPath = "res://assets/fonts/PeaberryDoublespace.ttf";
 
+	/// <summary>
+	/// Represents a single line of story or radio dialogue.
+	/// </summary>
+	/// <param name="Speaker">Name of the character speaking the line.</param>
+	/// <param name="Text">Dialogue text content to display.</param>
 	public record DialogueLine(string Speaker, string Text);
 
+	/// <summary>
+	/// Emitted when a blocking dialogue sequence finishes.
+	/// </summary>
 	[Signal]
 	public delegate void DialogueFinishedEventHandler();
 
+	/// <summary>
+	/// Emitted when the player requests advancing to the next level.
+	/// </summary>
 	[Signal]
 	public delegate void NextLevelRequestedEventHandler();
 
+	/// <summary>
+	/// Emitted when the player requests restarting the current level.
+	/// </summary>
 	[Signal]
 	public delegate void RestartLevelRequestedEventHandler();
 
@@ -63,6 +77,9 @@ public partial class CampaignHud : CanvasLayer
 	public bool IsBlockingDialogue => _dialogueActive && _dialogueBlocking;
 	public bool IsMenuOpen => (_pauseOverlay?.Visible ?? false) || (_completeOverlay?.Visible ?? false);
 
+	/// <summary>
+	/// Initializes the HUD canvas layer, hides the cursor, and builds all UI panels.
+	/// </summary>
 	public override void _Ready()
 	{
 		Layer = 22;
@@ -77,11 +94,18 @@ public partial class CampaignHud : CanvasLayer
 		BuildCompleteOverlay();
 	}
 
+	/// <summary>
+	/// Restores mouse cursor visibility when the HUD leaves the scene tree.
+	/// </summary>
 	public override void _ExitTree()
 	{
 		Input.MouseMode = Input.MouseModeEnum.Visible;
 	}
 
+	/// <summary>
+	/// Updates toast timers, dialogue typewriter progression, and radio auto-hide timers.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -113,6 +137,10 @@ public partial class CampaignHud : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Handles pause toggling, settings dismissal, and blocking dialogue advancement input.
+	/// </summary>
+	/// <param name="event">Unhandled input event to process.</param>
 	public override void _UnhandledInput(InputEvent @event)
 	{
 		if (@event is InputEventKey key && key.Pressed && !key.Echo)
@@ -149,6 +177,14 @@ public partial class CampaignHud : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Updates the objective tracker panel with level title, timer, death count, tasks, and compass text.
+	/// </summary>
+	/// <param name="levelTitle">Displayed title for the current level.</param>
+	/// <param name="elapsedSeconds">Elapsed level time in seconds.</param>
+	/// <param name="tasksSummary">Formatted summary of current level objectives.</param>
+	/// <param name="compassText">Directional hint text toward the active target.</param>
+	/// <param name="deaths">Current player death count for the level.</param>
 	public void UpdateTracker(string levelTitle, double elapsedSeconds, string tasksSummary, string compassText, int deaths = 0)
 	{
 		if (_levelHeaderLabel != null)
@@ -176,6 +212,12 @@ public partial class CampaignHud : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Displays a temporary top-center toast notification banner.
+	/// </summary>
+	/// <param name="message">Notification text to display.</param>
+	/// <param name="accentColor">Optional text color override for the toast.</param>
+	/// <param name="duration">Display duration in seconds before auto-hiding.</param>
 	public void ShowToast(string message, Color? accentColor = null, float duration = 3.0f)
 	{
 		if (_toastPanel == null || _toastLabel == null)
@@ -189,6 +231,11 @@ public partial class CampaignHud : CanvasLayer
 		_toastTimer = duration;
 	}
 
+	/// <summary>
+	/// Queues and starts displaying a sequence of story or radio dialogue lines.
+	/// </summary>
+	/// <param name="lines">Dialogue lines to enqueue and display.</param>
+	/// <param name="blocking">Whether the dialogue blocks gameplay until dismissed.</param>
 	public void StartDialogueSequence(IEnumerable<DialogueLine> lines, bool blocking)
 	{
 		if (blocking)
@@ -215,6 +262,11 @@ public partial class CampaignHud : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Displays a single non-blocking radio message if no blocking dialogue is active.
+	/// </summary>
+	/// <param name="speaker">Name of the speaker.</param>
+	/// <param name="text">Radio message text to display.</param>
 	public void ShowRadioMessage(string speaker, string text)
 	{
 		if (IsBlockingDialogue)
@@ -228,6 +280,16 @@ public partial class CampaignHud : CanvasLayer
 		AdvanceDialogue();
 	}
 
+	/// <summary>
+	/// Pauses gameplay and displays the level completion or final victory summary overlay.
+	/// </summary>
+	/// <param name="levelNumber">Identifier of the completed level.</param>
+	/// <param name="clearTime">Clear time in seconds for this run.</param>
+	/// <param name="bestTime">Recorded best clear time in seconds, if any.</param>
+	/// <param name="isNewBest">Whether this run set a new record time.</param>
+	/// <param name="epilogueLine">Short narrative epilogue text for the level.</param>
+	/// <param name="isFinalVictory">Whether this clear completes the full campaign.</param>
+	/// <param name="deaths">Number of player deaths during this run.</param>
 	public void ShowLevelComplete(int levelNumber, double clearTime, double? bestTime, bool isNewBest, string epilogueLine, bool isFinalVictory, int deaths = 0)
 	{
 		if (_completeOverlay == null)
@@ -311,7 +373,7 @@ public partial class CampaignHud : CanvasLayer
 
 		if (levelNumber == 5 && isFinalVictory)
 		{
-			var ending = GD.Load<PackedScene>("res://scenes/StoryEnding.tscn").Instantiate<StoryEnding>();
+			var ending = GD.Load<PackedScene>("res://scenes/story/StoryEnding.tscn").Instantiate<StoryEnding>();
 			// The comic covers the paused arena. Its final panel stays behind the results.
 			SetProcessUnhandledInput(false);
 			ending.Finished += () =>
@@ -329,6 +391,9 @@ public partial class CampaignHud : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Completes the current typewriter line immediately or advances to the next queued line.
+	/// </summary>
 	private void HandleDialogueAdvanceInput()
 	{
 		if (_currentLine == null)
@@ -347,6 +412,9 @@ public partial class CampaignHud : CanvasLayer
 		}
 	}
 
+	/// <summary>
+	/// Dequeues and displays the next dialogue line, or closes the dialogue box when empty.
+	/// </summary>
 	private void AdvanceDialogue()
 	{
 		if (_dialogueQueue.Count == 0)
@@ -378,6 +446,11 @@ public partial class CampaignHud : CanvasLayer
 		_dialoguePanel.Visible = true;
 	}
 
+	/// <summary>
+	/// Resolves the UI display color associated with a given speaker name.
+	/// </summary>
+	/// <param name="speaker">Speaker identifier string.</param>
+	/// <returns>The accent color used for the speaker label.</returns>
 	private static Color GetSpeakerColor(string speaker) => speaker.ToUpperInvariant() switch
 	{
 		"MOTH" or "GLITCH" => new Color(0.82f, 0.52f, 1.0f, 1.0f),
@@ -390,6 +463,9 @@ public partial class CampaignHud : CanvasLayer
 		_ => new Color(0.48f, 0.90f, 1.0f, 1.0f)
 	};
 
+	/// <summary>
+	/// Toggles the pause menu overlay, scene tree pause state, and cursor visibility.
+	/// </summary>
 	private void TogglePause()
 	{
 		if (_pauseOverlay == null)
@@ -403,6 +479,9 @@ public partial class CampaignHud : CanvasLayer
 		Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Hidden;
 	}
 
+	/// <summary>
+	/// Builds the bottom-left objective tracker panel.
+	/// </summary>
 	private void BuildObjectiveTracker()
 	{
 		// Bottom-left panel occupying 2/5 (40%) of screen width
@@ -445,6 +524,9 @@ public partial class CampaignHud : CanvasLayer
 		AddChild(_trackerPanel);
 	}
 
+	/// <summary>
+	/// Builds the top-center toast notification panel.
+	/// </summary>
 	private void BuildToastBanner()
 	{
 		_toastPanel = CreateDarkPanel(new Color(0.10f, 0.08f, 0.18f, 0.88f), new Color(0.55f, 1.0f, 0.82f, 0.90f));
@@ -463,6 +545,9 @@ public partial class CampaignHud : CanvasLayer
 		AddChild(_toastPanel);
 	}
 
+	/// <summary>
+	/// Builds the bottom-right story dialogue and radio message panel.
+	/// </summary>
 	private void BuildDialogueBox()
 	{
 		// Bottom-right panel occupying the remaining 3/5 (60%) of screen width when visible
@@ -502,6 +587,9 @@ public partial class CampaignHud : CanvasLayer
 		AddChild(_dialoguePanel);
 	}
 
+	/// <summary>
+	/// Builds the full-screen pause menu overlay and action buttons.
+	/// </summary>
 	private void BuildPauseOverlay()
 	{
 		_pauseOverlay = new ColorRect
@@ -547,7 +635,7 @@ public partial class CampaignHud : CanvasLayer
 		{
 			GetTree().Paused = false;
 			Input.MouseMode = Input.MouseModeEnum.Visible;
-			GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
+			GetTree().ChangeSceneToFile("res://scenes/menus/Game_Screen.tscn");
 		};
 		vbox.AddChild(selectBtn);
 
@@ -556,7 +644,7 @@ public partial class CampaignHud : CanvasLayer
 		{
 			GetTree().Paused = false;
 			Input.MouseMode = Input.MouseModeEnum.Visible;
-			GetTree().ChangeSceneToFile("res://scenes/StartScreen.tscn");
+			GetTree().ChangeSceneToFile("res://scenes/menus/StartScreen.tscn");
 		};
 		vbox.AddChild(menuBtn);
 
@@ -565,6 +653,9 @@ public partial class CampaignHud : CanvasLayer
 		AddChild(_pauseOverlay);
 	}
 
+	/// <summary>
+	/// Instantiates and displays the settings overlay on top of the pause menu.
+	/// </summary>
 	private void OpenSettingsOverlay()
 	{
 		if (_settingsOverlay != null && GodotObject.IsInstanceValid(_settingsOverlay))
@@ -572,7 +663,7 @@ public partial class CampaignHud : CanvasLayer
 			return;
 		}
 
-		PackedScene scene = GD.Load<PackedScene>("res://scenes/SettingScreen.tscn");
+		PackedScene scene = GD.Load<PackedScene>("res://scenes/menus/SettingScreen.tscn");
 		if (scene == null)
 		{
 			return;
@@ -597,6 +688,9 @@ public partial class CampaignHud : CanvasLayer
 		AddChild(_settingsOverlay);
 	}
 
+	/// <summary>
+	/// Builds the full-screen level completion and victory overlay.
+	/// </summary>
 	private void BuildCompleteOverlay()
 	{
 		_completeOverlay = new ColorRect
@@ -644,7 +738,7 @@ public partial class CampaignHud : CanvasLayer
 		{
 			GetTree().Paused = false;
 			Input.MouseMode = Input.MouseModeEnum.Visible;
-			GetTree().ChangeSceneToFile("res://scenes/Game_Screen.tscn");
+			GetTree().ChangeSceneToFile("res://scenes/menus/Game_Screen.tscn");
 		};
 		btnRow.AddChild(selectBtn);
 
@@ -653,7 +747,7 @@ public partial class CampaignHud : CanvasLayer
 		{
 			GetTree().Paused = false;
 			Input.MouseMode = Input.MouseModeEnum.Visible;
-			GetTree().ChangeSceneToFile("res://scenes/StartScreen.tscn");
+			GetTree().ChangeSceneToFile("res://scenes/menus/StartScreen.tscn");
 		};
 		btnRow.AddChild(homeBtn);
 
@@ -663,6 +757,12 @@ public partial class CampaignHud : CanvasLayer
 		AddChild(_completeOverlay);
 	}
 
+	/// <summary>
+	/// Creates a styled dark panel container with a colored pixel border.
+	/// </summary>
+	/// <param name="bg">Background fill color of the panel.</param>
+	/// <param name="border">Border color of the panel.</param>
+	/// <returns>The configured panel container.</returns>
 	private PanelContainer CreateDarkPanel(Color bg, Color border)
 	{
 		var panel = new PanelContainer();
@@ -687,6 +787,13 @@ public partial class CampaignHud : CanvasLayer
 		return panel;
 	}
 
+	/// <summary>
+	/// Creates a pixel-font label with standard dark outline styling.
+	/// </summary>
+	/// <param name="text">Initial text displayed by the label.</param>
+	/// <param name="fontSize">Font size in pixels.</param>
+	/// <param name="color">Text foreground color.</param>
+	/// <returns>The configured label control.</returns>
 	private Label CreatePixelLabel(string text, int fontSize, Color color)
 	{
 		var label = new Label
@@ -705,6 +812,11 @@ public partial class CampaignHud : CanvasLayer
 		return label;
 	}
 
+	/// <summary>
+	/// Creates a styled pixel-font button for pause and completion menus.
+	/// </summary>
+	/// <param name="text">Text displayed on the button.</param>
+	/// <returns>The configured button control.</returns>
 	private Button CreateMenuButton(string text)
 	{
 		var btn = new Button

@@ -8,6 +8,9 @@ using Godot;
 /// </summary>
 public partial class PixelDeathBurst : Node2D
 {
+	/// <summary>
+	/// Stores simulation state for a single pixel debris particle.
+	/// </summary>
 	private struct DebrisPixel
 	{
 		public Vector2 Pos;
@@ -24,6 +27,12 @@ public partial class PixelDeathBurst : Node2D
 	private float _duration = 0.56f;
 	private DebrisPixel[] _particles;
 
+	/// <summary>
+	/// Configures the death burst's primary color, directional bias, and overall scale.
+	/// </summary>
+	/// <param name="mainColor">Primary tint color for debris and shockwave visuals.</param>
+	/// <param name="hitDirection">Direction of the fatal hit used to bias debris velocity.</param>
+	/// <param name="scale">Overall burst scale factor.</param>
 	public void Initialize(Color mainColor, Vector2 hitDirection, float scale = 1.0f)
 	{
 		_mainColor = mainColor;
@@ -32,6 +41,9 @@ public partial class PixelDeathBurst : Node2D
 		_duration = 0.50f + _scale * 0.14f;
 	}
 
+	/// <summary>
+	/// Sets pixel rendering options and generates randomized pixel debris particles.
+	/// </summary>
 	public override void _Ready()
 	{
 		ZIndex = 10;
@@ -63,6 +75,10 @@ public partial class PixelDeathBurst : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Simulates debris gravity and drag and frees the node once the burst finishes.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -91,6 +107,9 @@ public partial class PixelDeathBurst : Node2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Draws the impact shockwave, rising smoke puffs, and flying debris squares.
+	/// </summary>
 	public override void _Draw()
 	{
 		float t = Mathf.Clamp(_elapsed / _duration, 0.0f, 1.0f);

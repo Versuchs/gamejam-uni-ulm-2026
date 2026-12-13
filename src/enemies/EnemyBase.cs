@@ -1,10 +1,16 @@
 using Godot;
 
+/// <summary>
+/// Base class for all enemies, providing health, contact damage, knockback, glitch visuals, and death handling.
+/// </summary>
 [Tool]
 public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 {
 	private const string DefaultHitEffectPath = "res://scenes/player/HitEffect.tscn";
 
+	/// <summary>
+	/// Emitted when the enemy's health reaches zero and its death sequence begins.
+	/// </summary>
 	[Signal]
 	public delegate void DefeatedEventHandler();
 
@@ -76,6 +82,9 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 	protected float KnockbackTimer;
 	protected PlayerHealth OverlappingPlayer;
 
+	/// <summary>
+	/// Initializes enemy visuals, collision setup, health, and contact hitbox signals.
+	/// </summary>
 	public override void _Ready()
 	{
 		Sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
@@ -131,6 +140,9 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		OnEnemyReady();
 	}
 
+	/// <summary>
+	/// Adds mutual physics collision exceptions between this enemy and all player bodies.
+	/// </summary>
 	private void RegisterPlayerCollisionExceptions()
 	{
 		if (!IsInsideTree() || IsQueuedForDeletion())
@@ -147,6 +159,11 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Configures world fall-death thresholds relative to the enemy's current spawn height.
+	/// </summary>
+	/// <param name="fallDeathY">Absolute Y coordinate below which the enemy dies.</param>
+	/// <param name="maxFallBelowSpawn">Maximum vertical drop below the spawn position before dying.</param>
 	public void ConfigureFallBounds(float fallDeathY, float maxFallBelowSpawn = 240.0f)
 	{
 		FallDeathY = fallDeathY;
@@ -155,8 +172,15 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		_hasSpawnY = true;
 	}
 
+	/// <summary>
+	/// Invoked at the end of <see cref="_Ready"/> for subclass-specific initialization.
+	/// </summary>
 	protected virtual void OnEnemyReady() { }
 
+	/// <summary>
+	/// Updates knockback timers, subclass physics behavior, fall-death checks, and contact damage.
+	/// </summary>
+	/// <param name="delta">Elapsed physics step time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		if (Engine.IsEditorHint() || IsDying)
@@ -186,6 +210,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Checks whether the enemy has fallen below configured world or spawn-relative bounds.
+	/// </summary>
+	/// <returns>True if the enemy is out of bounds; otherwise, false.</returns>
 	private bool IsOutOfWorldBounds()
 	{
 		if (FallDeathY > 0.0f && GlobalPosition.Y > FallDeathY)
@@ -201,8 +229,16 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		return false;
 	}
 
+	/// <summary>
+	/// Invoked each physics tick for subclass movement and AI behavior.
+	/// </summary>
+	/// <param name="dt">Elapsed physics step time in seconds.</param>
 	protected virtual void OnEnemyPhysicsProcess(float dt) { }
 
+	/// <summary>
+	/// Updates death dissolve, glitch flicker, hit flash, and subclass frame logic.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		if (Engine.IsEditorHint())
@@ -242,8 +278,15 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		OnEnemyProcess(dt);
 	}
 
+	/// <summary>
+	/// Returns the local Y offset used to position the floating glitch label.
+	/// </summary>
+	/// <returns>Local Y coordinate for the glitch tag label.</returns>
 	protected virtual float GetGlitchTagY() => HpBg != null ? (HpBg.Position.Y - 10.0f) : -34.0f;
 
+	/// <summary>
+	/// Creates and attaches the floating glitch indicator label above glitched enemies.
+	/// </summary>
 	private void BuildGlitchTag()
 	{
 		FontFile font = GD.Load<FontFile>("res://assets/fonts/PeaberryDoublespace.ttf");
@@ -267,6 +310,9 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		AddChild(_glitchTagLabel);
 	}
 
+	/// <summary>
+	/// Applies periodic neon color flicker, horizontal jitter, and label glitches for glitched enemies.
+	/// </summary>
 	private void ApplyGlitchVisualTick()
 	{
 		if (HitFlashTimer > 0.0f)
@@ -303,9 +349,22 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Invoked each frame for subclass visual or non-physics updates.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	protected virtual void OnEnemyProcess(float dt) { }
+	/// <summary>
+	/// Returns the default sprite modulation color for this enemy.
+	/// </summary>
+	/// <returns>Base modulation color reflecting whether the enemy is glitched.</returns>
 	protected virtual Color GetDefaultModulate() => IsGlitched ? new Color(1.12f, 0.85f, 1.32f, 1.0f) : Colors.White;
 
+	/// <summary>
+	/// Applies damage, hit flash, optional knockback, and death handling when health reaches zero.
+	/// </summary>
+	/// <param name="amount">Damage amount to subtract from current health.</param>
+	/// <param name="hitDirection">Direction of the incoming hit.</param>
 	public virtual void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (Engine.IsEditorHint() || IsDying || amount <= 0 || CurrentHp <= 0)
@@ -331,6 +390,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Returns the primary color used for this enemy's pixel death burst effect.
+	/// </summary>
+	/// <returns>Color matching the enemy type.</returns>
 	protected virtual Color GetDeathBurstColor() => EnemyKind switch
 	{
 		EnemyType.Slime => new Color(0.42f, 0.94f, 0.36f, 1.0f),
@@ -341,8 +404,16 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		_ => new Color(0.92f, 0.42f, 1.0f, 1.0f)
 	};
 
+	/// <summary>
+	/// Returns the scale multiplier for this enemy's pixel death burst effect.
+	/// </summary>
+	/// <returns>Scale factor applied to the death burst.</returns>
 	protected virtual float GetDeathBurstScale() => EnemyKind == EnemyType.Firewall ? 1.8f : 1.0f;
 
+	/// <summary>
+	/// Disables enemy collisions, spawns the death burst effect, and emits the defeated signal.
+	/// </summary>
+	/// <param name="hitDirection">Direction of the fatal hit.</param>
 	protected virtual void Die(Vector2 hitDirection)
 	{
 		if (IsDying)
@@ -380,6 +451,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		EmitSignal(SignalName.Defeated);
 	}
 
+	/// <summary>
+	/// Animates the brief death flash and squash dissolve before freeing the enemy node.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	private void UpdateDeathDissolve(float dt)
 	{
 		_deathAnimTimer -= dt;
@@ -405,6 +480,9 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Synchronizes static and animated sprite visibility, texture, offset, and scale.
+	/// </summary>
 	protected virtual void ApplySpriteVisuals()
 	{
 		if (!IsInsideTree())
@@ -442,6 +520,9 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		Sprite.Scale = _spriteScale;
 	}
 
+	/// <summary>
+	/// Updates the floating health bar fill width and visibility based on current health.
+	/// </summary>
 	protected void UpdateHpBar()
 	{
 		if (HpBg == null || HpFill == null)
@@ -454,6 +535,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		HpFill.Size = new Vector2(16.0f * ratio, 2.0f);
 	}
 
+	/// <summary>
+	/// Finds the active living player node in the current scene tree.
+	/// </summary>
+	/// <returns>The player node if alive and present; otherwise, null.</returns>
 	protected Node2D GetActivePlayer()
 	{
 		Node2D player = GetTree()?.GetFirstNodeInGroup("player") as Node2D;
@@ -471,6 +556,11 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		return player;
 	}
 
+	/// <summary>
+	/// Computes a normalized knockback direction pushing the player away from this enemy.
+	/// </summary>
+	/// <param name="playerHealth">Health component belonging to the player.</param>
+	/// <returns>Normalized upward push direction away from this enemy.</returns>
 	protected Vector2 GetPushDirectionAwayFromSelf(PlayerHealth playerHealth)
 	{
 		Node2D playerBody = playerHealth?.GetParentOrNull<Node2D>();
@@ -479,6 +569,12 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		return new Vector2(sign, -1.0f).Normalized();
 	}
 
+	/// <summary>
+	/// Deals contact or attack damage to the specified player health component.
+	/// </summary>
+	/// <param name="health">Target player health component.</param>
+	/// <param name="damage">Number of hearts of damage to apply.</param>
+	/// <param name="knockbackDir">Knockback direction passed to the player.</param>
 	protected static void DealDamageToPlayer(PlayerHealth health, int damage, Vector2 knockbackDir)
 	{
 		if (health == null || damage <= 0)
@@ -489,6 +585,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		health.TakeDamage(damage, knockbackDir);
 	}
 
+	/// <summary>
+	/// Tracks player overlap and applies immediate contact damage when the player enters the hitbox.
+	/// </summary>
+	/// <param name="body">Physics body that entered the contact hitbox.</param>
 	private void OnContactBodyEntered(Node2D body)
 	{
 		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");
@@ -504,6 +604,10 @@ public abstract partial class EnemyBase : CharacterBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Clears tracked player overlap when the player leaves the contact hitbox.
+	/// </summary>
+	/// <param name="body">Physics body that exited the contact hitbox.</param>
 	private void OnContactBodyExited(Node2D body)
 	{
 		PlayerHealth health = body?.GetNodeOrNull<PlayerHealth>("PlayerHealth");

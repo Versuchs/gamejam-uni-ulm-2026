@@ -1,11 +1,17 @@
 using Godot;
 using System.Collections.Generic;
 
+/// <summary>
+/// Multi-segment Firewall boss that unleashes flame waves, fire rain, and deployable mini-turrets.
+/// </summary>
 [Tool]
 public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 {
 	public override EnemyType EnemyKind => EnemyType.Firewall;
 
+	/// <summary>
+	/// Identifies the attack routines available to the Firewall boss.
+	/// </summary>
 	private enum FirewallAttackType
 	{
 		FlameWaves = 0,
@@ -103,6 +109,9 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 	private float _statusPopupTimer;
 	private Font _uiFont;
 
+	/// <summary>
+	/// Initializes total boss health from segment settings and refreshes editor visuals.
+	/// </summary>
 	public override void _Ready()
 	{
 		MaxHp = Mathf.Max(1, _segmentCount * Mathf.Max(1, HpPerSegment));
@@ -115,6 +124,9 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Sets up segment nodes, boss HUD references, textures, status popup, and initial timers.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		ReceivesKnockback = false;
@@ -145,8 +157,8 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 
 		FlameWallScene ??= GD.Load<PackedScene>("res://scenes/enemies/FlameWallWave.tscn");
-		BaseSegmentTexture ??= GD.Load<Texture2D>("res://assets/enemies/firewall_wall.png");
-		HeadSegmentTexture ??= GD.Load<Texture2D>("res://assets/enemies/firewall.png");
+		BaseSegmentTexture ??= GD.Load<Texture2D>("res://assets/enemies/firewall/firewall_wall.png");
+		HeadSegmentTexture ??= GD.Load<Texture2D>("res://assets/enemies/firewall/firewall.png");
 		_uiFont = GD.Load<Font>("res://assets/fonts/PeaberryDoublespace.ttf") ?? ThemeDB.FallbackFont;
 		_openPortSegment = Mathf.Clamp(ActiveSegments - 1, 0, Mathf.Max(0, ActiveSegments - 1));
 		_portRotateTimer = 5.5f;
@@ -175,6 +187,12 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		_attackTimer = 0.85f;
 	}
 
+	/// <summary>
+	/// Applies positional damage, doubling damage when the hit lands on the open Port 80 weakspot.
+	/// </summary>
+	/// <param name="amount">The base incoming damage amount.</param>
+	/// <param name="hitDirection">The incoming attack direction vector.</param>
+	/// <param name="hitWorldPos">World position where the hit occurred.</param>
 	public void TakeDamageAt(int amount, Vector2 hitDirection, Vector2 hitWorldPos)
 	{
 		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
@@ -192,6 +210,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		TakeDamage(finalAmount, hitDirection);
 	}
 
+	/// <summary>
+	/// Inflicts bonus backfire damage triggered when a mini-firewall turret is destroyed by the player.
+	/// </summary>
+	/// <param name="bonusDamage">The bonus damage amount to apply.</param>
 	public void ReceiveBackfireDamage(int bonusDamage)
 	{
 		if (Engine.IsEditorHint() || bonusDamage <= 0 || CurrentHp <= 0)
@@ -205,6 +227,11 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		TakeDamage(bonusDamage, Vector2.Up);
 	}
 
+	/// <summary>
+	/// Checks whether the specified world position falls within the currently open Port 80 segment.
+	/// </summary>
+	/// <param name="hitWorldPos">The world position of the hit to test.</param>
+	/// <returns>True if the hit intersects the open port segment; otherwise, false.</returns>
 	private bool IsHitOnOpenPort(Vector2 hitWorldPos)
 	{
 		if (ActiveSegments <= 0)
@@ -218,6 +245,12 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		return hitWorldPos.Y >= segTopY - 5.0f && hitWorldPos.Y <= segBottomY + 5.0f;
 	}
 
+	/// <summary>
+	/// Displays a temporary floating status popup above the boss tower.
+	/// </summary>
+	/// <param name="text">The popup message text.</param>
+	/// <param name="color">The text color.</param>
+	/// <param name="duration">How long the popup stays visible in seconds.</param>
 	private void ShowStatusPopup(string text, Color color, float duration)
 	{
 		if (_statusPopupLabel == null)
@@ -234,6 +267,11 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		_statusPopupTimer = duration;
 	}
 
+	/// <summary>
+	/// Applies damage to the boss, breaks segments as health crosses thresholds, and updates the HUD.
+	/// </summary>
+	/// <param name="amount">The amount of damage to inflict.</param>
+	/// <param name="hitDirection">The incoming hit direction vector.</param>
 	public override void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (Engine.IsEditorHint() || amount <= 0 || CurrentHp <= 0)
@@ -276,6 +314,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Destroys active mini-turrets, spawns death bursts, hides the boss HUD, and completes boss defeat.
+	/// </summary>
+	/// <param name="hitDirection">The direction of the fatal hit.</param>
 	protected override void Die(Vector2 hitDirection)
 	{
 		// Destroy any remaining mini-firewalls placed by this boss
@@ -302,6 +344,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		base.Die(hitDirection);
 	}
 
+	/// <summary>
+	/// Updates weakspot rotation, gravity, queued projectiles, player detection, and attack state machine.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		_animTime += dt;
@@ -414,6 +460,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Updates rumble shake, status popup fade, segment tinting, flame flicker, and redraws.
+	/// </summary>
+	/// <param name="dt">Elapsed frame time in seconds.</param>
 	protected override void OnEnemyProcess(float dt)
 	{
 		if (_rumbleTimer > 0.0f)
@@ -488,6 +538,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Advances the queued flame wall timers and spawns each wave when ready.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
 	private void DrainPendingWalls(float dt)
 	{
 		if (_pendingWalls.Count == 0)
@@ -512,6 +566,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Advances the queued fire rain meteor timers and spawns each meteor when ready.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
 	private void DrainPendingMeteors(float dt)
 	{
 		if (_pendingMeteors.Count == 0)
@@ -536,6 +594,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Enqueues a staggered salvo of ground flame waves and elevated barriers in the given direction.
+	/// </summary>
+	/// <param name="dirX">Horizontal travel direction sign for the salvo.</param>
 	private void QueueFlameWallSalvo(float dirX)
 	{
 		Sfx.FireAttack.Play(this);
@@ -559,6 +621,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Enqueues a sequence of fire rain meteors spread around the player's horizontal position.
+	/// </summary>
+	/// <param name="player">The active player node to target.</param>
 	private void QueueFireRain(Node2D player)
 	{
 		Sfx.FireAttack.Play(this, pitch: 0.85f);
@@ -591,6 +657,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Spawns a single fire rain meteor snapped to the ground at the target horizontal coordinate.
+	/// </summary>
+	/// <param name="targetX">Horizontal world position for the meteor impact.</param>
 	private void SpawnFireRainMeteor(float targetX)
 	{
 		Node worldParent = GetParent() ?? GetTree().Root;
@@ -609,6 +679,11 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		meteor.GlobalPosition = new Vector2(targetX, groundY);
 	}
 
+	/// <summary>
+	/// Selects the next boss attack type based on player distance, turret availability, and repetition limits.
+	/// </summary>
+	/// <param name="distToPlayer">Distance to the player in pixels.</param>
+	/// <returns>The chosen attack type for the next charge cycle.</returns>
 	private FirewallAttackType ChooseNextAttack(float distToPlayer)
 	{
 		PruneMiniFirewalls();
@@ -653,6 +728,9 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		return pool[(int)(GD.Randi() % pool.Count)];
 	}
 
+	/// <summary>
+	/// Removes freed or invalid turret references from the active mini-firewall list.
+	/// </summary>
 	private void PruneMiniFirewalls()
 	{
 		for (int i = _activeMiniFirewalls.Count - 1; i >= 0; i--)
@@ -664,6 +742,9 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Deferred helper that deploys stage mini-firewalls safely outside physics callbacks.
+	/// </summary>
 	private void DeployStageMinisDeferred()
 	{
 		if (CurrentHp <= 0 || IsQueuedForDeletion())
@@ -678,6 +759,11 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Spawns up to the specified number of grounded mini-firewall turrets around the arena.
+	/// </summary>
+	/// <param name="player">The active player node used to position and orient turrets.</param>
+	/// <param name="count">Maximum number of turrets to attempt to deploy.</param>
 	private void DeployMiniFirewalls(Node2D player, int count)
 	{
 		PruneMiniFirewalls();
@@ -738,6 +824,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Schedules a backfire orb launch when a player destroys one of this boss's mini-turrets.
+	/// </summary>
+	/// <param name="turretWorldPos">World position of the destroyed turret.</param>
 	private void OnMiniFirewallDestroyedByPlayer(Vector2 turretWorldPos)
 	{
 		if (CurrentHp <= 0 || IsQueuedForDeletion())
@@ -748,6 +838,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		CallDeferred(nameof(SpawnBackfireOrbDeferred), turretWorldPos);
 	}
 
+	/// <summary>
+	/// Deferred helper that instantiates a backfire orb flying from a destroyed turret back to the boss.
+	/// </summary>
+	/// <param name="turretWorldPos">Starting world position of the backfire orb.</param>
 	private void SpawnBackfireOrbDeferred(Vector2 turretWorldPos)
 	{
 		if (CurrentHp <= 0 || IsQueuedForDeletion() || !IsInsideTree())
@@ -766,6 +860,11 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		worldParent.AddChild(orb);
 	}
 
+	/// <summary>
+	/// Raycasts downward at the given horizontal position to locate the solid terrain floor height.
+	/// </summary>
+	/// <param name="x">Horizontal world coordinate to sample.</param>
+	/// <returns>The vertical world coordinate of the detected floor, or the boss's Y position as fallback.</returns>
 	private float ResolveGroundY(float x)
 	{
 		PhysicsDirectSpaceState2D space = GetWorld2D()?.DirectSpaceState;
@@ -822,6 +921,12 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		return GlobalPosition.Y;
 	}
 
+	/// <summary>
+	/// Instantiates and launches a single low or elevated flame wall wave.
+	/// </summary>
+	/// <param name="dirX">Horizontal travel direction sign.</param>
+	/// <param name="speed">Movement speed in pixels per second.</param>
+	/// <param name="isHighBarrier">Whether to spawn an elevated barrier that can be walked under.</param>
 	private void SpawnFlameWall(float dirX, float speed, bool isHighBarrier = false)
 	{
 		if (FlameWallScene == null)
@@ -843,6 +948,10 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		wave.GlobalPosition = GlobalPosition + new Vector2(dirX * 14.0f, yOffset);
 	}
 
+	/// <summary>
+	/// Spawns a fiery burst particle effect at the specified world position.
+	/// </summary>
+	/// <param name="worldPos">World position where the burst should appear.</param>
 	private void SpawnSegmentBreakBurst(Vector2 worldPos)
 	{
 		if (HitEffectScene == null)
@@ -863,12 +972,19 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		burst.GlobalPosition = worldPos;
 	}
 
+	/// <summary>
+	/// Reapplies base sprite settings and rebuilds the stacked firewall segment visuals.
+	/// </summary>
 	protected override void ApplySpriteVisuals()
 	{
 		base.ApplySpriteVisuals();
 		RebuildSegmentVisuals(ActiveSegments > 0 ? ActiveSegments : _segmentCount);
 	}
 
+	/// <summary>
+	/// Reconstructs the vertical stack of brick and fire-head sprites for the given segment count.
+	/// </summary>
+	/// <param name="visibleCount">Number of active segments to display.</param>
 	private void RebuildSegmentVisuals(int visibleCount)
 	{
 		if (!IsInsideTree())
@@ -888,8 +1004,8 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 		_segmentSprites.Clear();
 
-		Texture2D baseTex = BaseSegmentTexture ?? GD.Load<Texture2D>("res://assets/enemies/firewall_wall.png") ?? EnemyTexture ?? Sprite?.Texture;
-		Texture2D headTex = HeadSegmentTexture ?? GD.Load<Texture2D>("res://assets/enemies/firewall.png") ?? EnemyTexture ?? Sprite?.Texture;
+		Texture2D baseTex = BaseSegmentTexture ?? GD.Load<Texture2D>("res://assets/enemies/firewall/firewall_wall.png") ?? EnemyTexture ?? Sprite?.Texture;
+		Texture2D headTex = HeadSegmentTexture ?? GD.Load<Texture2D>("res://assets/enemies/firewall/firewall.png") ?? EnemyTexture ?? Sprite?.Texture;
 		int count = Mathf.Clamp(visibleCount, 1, _segmentCount);
 		float unitScale = _segmentHeight / 16.0f;
 
@@ -915,6 +1031,9 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Resizes the body and contact collision shapes and repositions the health bar to match active segments.
+	/// </summary>
 	private void UpdateCollisionHeight()
 	{
 		float totalHeight = Mathf.Max(18.0f, ActiveSegments * _segmentHeight);
@@ -942,6 +1061,9 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Updates the boss HUD title text, health bar width, and overheat color.
+	/// </summary>
 	private void UpdateBossHud()
 	{
 		if (_bossNameLabel != null)
@@ -960,6 +1082,9 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 		}
 	}
 
+	/// <summary>
+	/// Draws the Port 80 weakspot highlight and charge telegraphs for active boss attacks.
+	/// </summary>
 	public override void _Draw()
 	{
 		if (Engine.IsEditorHint())

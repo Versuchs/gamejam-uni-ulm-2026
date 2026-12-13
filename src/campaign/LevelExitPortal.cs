@@ -7,6 +7,9 @@ using Godot;
 /// </summary>
 public partial class LevelExitPortal : Area2D
 {
+	/// <summary>
+	/// Emitted after the player finishes spiraling into the unlocked exit portal.
+	/// </summary>
 	[Signal]
 	public delegate void PortalEnteredEventHandler();
 
@@ -28,6 +31,9 @@ public partial class LevelExitPortal : Area2D
 	private Vector2 _playerInitialScale = Vector2.One;
 	private float _pullStartAngle;
 
+	/// <summary>
+	/// Sets up the portal detection area, status label, and overlap callbacks.
+	/// </summary>
 	public override void _Ready()
 	{
 		CollisionLayer = 0u;
@@ -64,6 +70,10 @@ public partial class LevelExitPortal : Area2D
 		BodyExited += OnBodyExited;
 	}
 
+	/// <summary>
+	/// Unlocks or locks the exit portal and begins pulling in an already overlapping player.
+	/// </summary>
+	/// <param name="unlocked">Whether all required objectives are complete and the portal is open.</param>
 	public void SetUnlocked(bool unlocked)
 	{
 		IsUnlocked = unlocked;
@@ -81,6 +91,10 @@ public partial class LevelExitPortal : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Advances portal animation timers, updates player pull-in motion, and queues redraws.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -99,6 +113,10 @@ public partial class LevelExitPortal : Area2D
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Tracks player overlap and triggers the pull-in sequence if the portal is unlocked.
+	/// </summary>
+	/// <param name="body">Physics body that entered the portal area.</param>
 	private void OnBodyEntered(Node2D body)
 	{
 		if (body == null || !body.IsInGroup("player"))
@@ -113,6 +131,10 @@ public partial class LevelExitPortal : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Clears the tracked overlapping player reference when the player exits the area.
+	/// </summary>
+	/// <param name="body">Physics body that exited the portal area.</param>
 	private void OnBodyExited(Node2D body)
 	{
 		if (body != null && body == _overlappingPlayer)
@@ -121,6 +143,10 @@ public partial class LevelExitPortal : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Locks player controls and initiates the spiral suction sequence into the portal core.
+	/// </summary>
+	/// <param name="player">Player node being pulled into the portal.</param>
 	private void BeginPullIn(Node2D player)
 	{
 		if (_triggered || player == null || !GodotObject.IsInstanceValid(player))
@@ -180,6 +206,10 @@ public partial class LevelExitPortal : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Updates the player's spiral position, rotation, scale, and glow during portal absorption.
+	/// </summary>
+	/// <param name="dt">Elapsed frame delta time in seconds.</param>
 	private void UpdatePlayerPullIn(float dt)
 	{
 		_pullTimer += dt;
@@ -218,12 +248,19 @@ public partial class LevelExitPortal : Area2D
 		}
 	}
 
+	/// <summary>
+	/// Computes the local center of the portal sphere with vertical bobbing applied.
+	/// </summary>
+	/// <returns>The animated local center position of the sphere.</returns>
 	private Vector2 GetAnimatedSphereCenter()
 	{
 		float bob = Mathf.Round(Mathf.Sin(_time * 3.0f) * 2.0f);
 		return SphereLocalCenter + new Vector2(0.0f, bob);
 	}
 
+	/// <summary>
+	/// Draws the dormant locked sphere or the swirling unlocked vortex portal.
+	/// </summary>
 	public override void _Draw()
 	{
 		Vector2 c = GetAnimatedSphereCenter();

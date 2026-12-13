@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://ctpyhr775j6ty"]
 
 [ext_resource type="Script" uid="uid://clhv0o5mh7uy8" path="res://src/enemies/EnemieMovement.cs" id="1_th2dh"]
-[ext_resource type="Texture2D" uid="uid://ih7wp7xj1jem" path="res://assets/enemies/magnifying glass/magnifying glass.png" id="2_aken2"]
+[ext_resource type="Texture2D" uid="uid://ih7wp7xj1jem" path="res://assets/enemies/magnifier/magnifying_glass.png" id="2_aken2"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_6nail"]
 size = Vector2(7, 1)

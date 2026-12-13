@@ -1,0 +1,155 @@
+[gd_scene format=3 uid="uid://olpsq1o6wtgr"]
+
+[ext_resource type="Script" uid="uid://dnmaflcmd2fb5" path="res://src/menus/SettingScreen.cs" id="1_settings"]
+[ext_resource type="Theme" uid="uid://ctx23olbe5d23" path="res://assets/theme/main_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://scenes/environment/NightSkyBackground.tscn" id="3_sky"]
+[ext_resource type="FontFile" uid="uid://cnlj5g56ybhd7" path="res://assets/fonts/PeaberryDoublespace.ttf" id="4_font"]
+[ext_resource type="AudioStream" uid="uid://do0dsr4b8nav4" path="res://assets/audio/music/GamePlay.mp3" id="5_music"]
+
+[sub_resource type="StyleBoxFlat" id="Track"]
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0.22, 0.21, 0.34, 1)
+
+[sub_resource type="StyleBoxFlat" id="Fill"]
+bg_color = Color(0.76, 0.5, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="Highlight"]
+bg_color = Color(0.62, 0.94, 1, 1)
+
+[sub_resource type="Theme" id="VolumeTheme"]
+HSlider/styles/slider = SubResource("Track")
+HSlider/styles/grabber_area = SubResource("Fill")
+HSlider/styles/grabber_area_highlight = SubResource("Highlight")
+Label/font_sizes/font_size = 10
+
+[node name="SettingScreen" type="Control" unique_id=1619305906]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_settings")
+
+[node name="NightSkyBackground" parent="." instance=ExtResource("3_sky")]
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=8737225]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.03, 0.04, 0.09, 0.56)
+
+[node name="Label" type="Label" parent="." unique_id=1980186467]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -120.0
+offset_top = 24.0
+offset_right = 120.0
+offset_bottom = 58.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.86, 0.62, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.03, 0.1, 1)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 18
+text = "SETTINGS"
+horizontal_alignment = 1
+
+[node name="Volumes" type="GridContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -188.0
+offset_top = -54.0
+offset_right = 188.0
+offset_bottom = 54.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("VolumeTheme")
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 18
+columns = 3
+
+[node name="MasterLabel" type="Label" parent="Volumes" unique_id=696425036]
+layout_mode = 2
+text = "Master"
+
+[node name="MasterSlider" type="HSlider" parent="Volumes" unique_id=1738565999]
+custom_minimum_size = Vector2(192, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+value = 100.0
+
+[node name="MasterValue" type="Label" parent="Volumes"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.94, 1, 1)
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MusicLabel" type="Label" parent="Volumes"]
+layout_mode = 2
+text = "Music"
+
+[node name="MusicSlider" type="HSlider" parent="Volumes"]
+custom_minimum_size = Vector2(192, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+value = 100.0
+
+[node name="MusicValue" type="Label" parent="Volumes"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.94, 1, 1)
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SFXLabel" type="Label" parent="Volumes"]
+layout_mode = 2
+text = "Sound Effects"
+
+[node name="SFXSlider" type="HSlider" parent="Volumes"]
+custom_minimum_size = Vector2(192, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+value = 100.0
+
+[node name="SFXValue" type="Label" parent="Volumes"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.94, 1, 1)
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MusicPreview" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_music")
+volume_db = -10.0
+autoplay = true
+bus = &"Music"
+
+[node name="Button" type="Button" parent="." unique_id=525037340]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -34.0
+offset_right = 104.0
+offset_bottom = -8.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 10
+text = "Back"
+
+[connection signal="pressed" from="Button" to="." method="_on_button_pressed"]
+[connection signal="finished" from="MusicPreview" to="MusicPreview" method="play"]

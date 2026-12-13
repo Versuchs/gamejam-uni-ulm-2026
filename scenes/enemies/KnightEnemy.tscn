@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/enemies/KnightEnemy.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/enemies/knight.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/enemies/knights/knight.png" id="2_tex"]
 [ext_resource type="PackedScene" path="res://scenes/player/HitEffect.tscn" id="3_hit"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]

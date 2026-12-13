@@ -9,6 +9,9 @@ public partial class EnemySpawnSlot : Marker2D
 	[Export] public EnemyType Monster { get; set; } = EnemyType.Slime;
 	[Export] public Texture2D OverrideTexture { get; set; }
 
+	/// <summary>
+	/// Spawns the configured enemy scene if allowed in this level, then frees the marker.
+	/// </summary>
 	public override void _Ready()
 	{
 		if (!LevelEnemyConfig.IsAllowedInScene(GetTree(), Monster))

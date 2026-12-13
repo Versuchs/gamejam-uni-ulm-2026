@@ -1,6 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 
+/// <summary>Displays and animates the player's heart health bar and light-healing progress overlay.</summary>
 public partial class HealthHud : CanvasLayer
 {
 	private const string DefaultFullHeartPath = "res://assets/ui/bulb_full.png";
@@ -13,6 +14,7 @@ public partial class HealthHud : CanvasLayer
 	[Export] public Texture2D HealFillHeartTexture { get; set; }
 	[Export] public Vector2 HeartSize { get; set; } = new Vector2(15.0f, 19.0f);
 
+	/// <summary>Holds the UI controls and pop animation state for a single heart slot.</summary>
 	private sealed class HeartSlot
 	{
 		public Control Root;
@@ -33,6 +35,7 @@ public partial class HealthHud : CanvasLayer
 	private int _maxHearts;
 	private float _healProgress;
 
+	/// <summary>Loads default heart textures and defers binding to the player's health node.</summary>
 	public override void _Ready()
 	{
 		_container = GetNode<HBoxContainer>("HeartContainer");
@@ -45,11 +48,14 @@ public partial class HealthHud : CanvasLayer
 		CallDeferred(nameof(BindToPlayerHealth));
 	}
 
+	/// <summary>Disconnects all player health event handlers when leaving the scene tree.</summary>
 	public override void _ExitTree()
 	{
 		UnbindFromPlayerHealth();
 	}
 
+	/// <summary>Updates damage shake, heal pop, and active light-healing pulse animations.</summary>
+	/// <param name="delta">The elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
@@ -95,6 +101,7 @@ public partial class HealthHud : CanvasLayer
 		}
 	}
 
+	/// <summary>Locates the player health node, subscribes to its signals, and syncs the HUD.</summary>
 	private void BindToPlayerHealth()
 	{
 		UnbindFromPlayerHealth();
@@ -119,6 +126,7 @@ public partial class HealthHud : CanvasLayer
 		OnHealProgressChanged(_playerHealth.HealProgress);
 	}
 
+	/// <summary>Unsubscribes from the currently bound player health node if still valid.</summary>
 	private void UnbindFromPlayerHealth()
 	{
 		if (_playerHealth == null || !GodotObject.IsInstanceValid(_playerHealth))
@@ -134,6 +142,8 @@ public partial class HealthHud : CanvasLayer
 		_playerHealth = null;
 	}
 
+	/// <summary>Recreates the heart UI slots to match the specified maximum heart count.</summary>
+	/// <param name="maxHearts">The total number of heart slots to create.</param>
 	private void RebuildHeartSlots(int maxHearts)
 	{
 		foreach (Node child in _container.GetChildren())
@@ -185,6 +195,9 @@ public partial class HealthHud : CanvasLayer
 		}
 	}
 
+	/// <summary>Creates a pixel-crisp texture rect configured for a heart icon.</summary>
+	/// <param name="texture">The texture to display in the icon.</param>
+	/// <returns>The configured <see cref="TextureRect"/> control.</returns>
 	private TextureRect CreateHeartTextureRect(Texture2D texture)
 	{
 		return new TextureRect
@@ -199,6 +212,9 @@ public partial class HealthHud : CanvasLayer
 		};
 	}
 
+	/// <summary>Updates displayed hearts and rebuilds slots when maximum health changes.</summary>
+	/// <param name="currentHearts">The player's current heart count.</param>
+	/// <param name="maxHearts">The player's maximum heart count.</param>
 	private void OnHealthChanged(int currentHearts, int maxHearts)
 	{
 		_currentHearts = currentHearts;
@@ -211,11 +227,20 @@ public partial class HealthHud : CanvasLayer
 		RefreshHearts();
 	}
 
+	/// <summary>Triggers the HUD shake timer when the player takes damage.</summary>
+	/// <param name="amount">The amount of damage taken.</param>
+	/// <param name="currentHearts">The remaining heart count after damage.</param>
+	/// <param name="maxHearts">The player's maximum heart count.</param>
+	/// <param name="knockbackDir">The knockback direction vector of the hit.</param>
 	private void OnDamaged(int amount, int currentHearts, int maxHearts, Vector2 knockbackDir)
 	{
 		_shakeTimer = 0.22f;
 	}
 
+	/// <summary>Starts the scale-pop animation on newly restored hearts.</summary>
+	/// <param name="amount">The number of hearts healed.</param>
+	/// <param name="currentHearts">The current heart count after healing.</param>
+	/// <param name="maxHearts">The player's maximum heart count.</param>
 	private void OnHealed(int amount, int currentHearts, int maxHearts)
 	{
 		int startIdx = Mathf.Max(0, currentHearts - amount);
@@ -225,12 +250,15 @@ public partial class HealthHud : CanvasLayer
 		}
 	}
 
+	/// <summary>Updates the fractional heal fill progress for the next empty heart.</summary>
+	/// <param name="progress">The normalized heal progress between 0 and 1.</param>
 	private void OnHealProgressChanged(float progress)
 	{
 		_healProgress = Mathf.Clamp(progress, 0.0f, 1.0f);
 		RefreshHealOverlay();
 	}
 
+	/// <summary>Updates the visibility of filled heart icons and refreshes the heal overlay.</summary>
 	private void RefreshHearts()
 	{
 		for (int i = 0; i < _slots.Count; i++)
@@ -241,6 +269,7 @@ public partial class HealthHud : CanvasLayer
 		RefreshHealOverlay();
 	}
 
+	/// <summary>Updates the clipping height and visibility of the partial-heal heart overlay.</summary>
 	private void RefreshHealOverlay()
 	{
 		for (int i = 0; i < _slots.Count; i++)

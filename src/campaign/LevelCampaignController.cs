@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Text;
 
 /// <summary>
-/// Orchestrates each of the 5 campaign levels inside the existing level_1..level_5 scenes:
-/// - Populates level-appropriate enemies (respecting LevelEnemyConfig), healing checkpoints,
-///   interactive tasks, story trigger zones, and the exit portal.
-/// - Ground-snaps floor entities onto the real TileMapLayer terrain so nothing floats or clips.
-/// - Drives Story Dialogues, Live Objective Tracker, Checkpoint saving, and Level Progression.
+/// Orchestrates campaign levels 1 through 5, including enemy spawns, tasks, checkpoints, story dialogue, and progression.
 /// </summary>
 public partial class LevelCampaignController : Node2D
 {
+	/// <summary>
+	/// Tracks progress for a single level objective.
+	/// </summary>
 	private sealed class ObjectiveEntry
 	{
 		public string Key;
@@ -52,6 +51,9 @@ public partial class LevelCampaignController : Node2D
 	private bool _portalUnlockedToastShown;
 	private string _epilogueLine = "";
 
+	/// <summary>
+	/// Initializes scenes, HUD callbacks, music, and deferred level setup.
+	/// </summary>
 	public override void _Ready()
 	{
 		LoadScenes();
@@ -68,6 +70,9 @@ public partial class LevelCampaignController : Node2D
 		CallDeferred(nameof(SetupLevelDeferred));
 	}
 
+	/// <summary>
+	/// Creates the looping music player and starts the gameplay track.
+	/// </summary>
 	private void SetupLevelMusic()
 	{
 		_musicPlayer = new AudioStreamPlayer
@@ -86,9 +91,13 @@ public partial class LevelCampaignController : Node2D
 			}
 		};
 
-		PlayMusicTrack("res://assets/audio/GamePlay.mp3");
+		PlayMusicTrack("res://assets/audio/music/GamePlay.mp3");
 	}
 
+	/// <summary>
+	/// Loads and plays a looping music track from the specified resource path.
+	/// </summary>
+	/// <param name="resPath">Resource path to the audio stream.</param>
 	private void PlayMusicTrack(string resPath)
 	{
 		if (_musicPlayer == null)
@@ -114,6 +123,9 @@ public partial class LevelCampaignController : Node2D
 		_musicPlayer.Play();
 	}
 
+	/// <summary>
+	/// Loads packed scenes for enemies and checkpoint lamps.
+	/// </summary>
 	private void LoadScenes()
 	{
 		_slimeScene = GD.Load<PackedScene>("res://scenes/enemies/SlimeEnemy.tscn");
@@ -126,6 +138,9 @@ public partial class LevelCampaignController : Node2D
 		_lightSourceScene = GD.Load<PackedScene>("res://scenes/environment/LightSource.tscn");
 	}
 
+	/// <summary>
+	/// Wires player and existing checkpoints, then builds the active campaign level.
+	/// </summary>
 	private void SetupLevelDeferred()
 	{
 		FindPlayerReferences();
@@ -156,6 +171,9 @@ public partial class LevelCampaignController : Node2D
 		RefreshObjectivesUi();
 	}
 
+	/// <summary>
+	/// Locates player movement, health, and combat components and connects death and respawn events.
+	/// </summary>
 	private void FindPlayerReferences()
 	{
 		Node playerNode = GetTree().GetFirstNodeInGroup("player");
@@ -185,6 +203,10 @@ public partial class LevelCampaignController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Advances the level timer during active gameplay and refreshes the objective tracker.
+	/// </summary>
+	/// <param name="delta">Elapsed frame time in seconds.</param>
 	public override void _Process(double delta)
 	{
 		if (!_levelCleared && !(_hud?.IsBlockingDialogue ?? false) && !GetTree().Paused)
@@ -195,6 +217,10 @@ public partial class LevelCampaignController : Node2D
 		RefreshObjectivesUi();
 	}
 
+	/// <summary>
+	/// Enables or disables player movement and combat input.
+	/// </summary>
+	/// <param name="enabled">Whether player controls should be active.</param>
 	private void SetPlayerControlsEnabled(bool enabled)
 	{
 		if (_player != null)
@@ -211,24 +237,38 @@ public partial class LevelCampaignController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Pauses player controls and plays a blocking dialogue sequence.
+	/// </summary>
+	/// <param name="lines">Dialogue lines to present in order.</param>
 	private void StartBlockingStory(params CampaignHud.DialogueLine[] lines)
 	{
 		SetPlayerControlsEnabled(false);
 		_hud?.StartDialogueSequence(lines, blocking: true);
 	}
 
+	/// <summary>
+	/// Restores player controls after blocking dialogue ends if the level is not yet cleared.
+	/// </summary>
 	private void OnBlockingDialogueFinished()
 	{
 		if (!_levelCleared)
 			SetPlayerControlsEnabled(true);
 	}
 
+	/// <summary>
+	/// Increments the death counter and displays a respawn notification toast.
+	/// </summary>
 	private void OnPlayerDied()
 	{
 		_deathCount++;
 		_hud?.ShowToast($"Deletion attempt! (Deaths: {_deathCount}) Respawning at Checkpoint...", new Color(1.0f, 0.45f, 0.55f, 1.0f), 2.2f);
 	}
 
+	/// <summary>
+	/// Displays a toast notification when the player respawns.
+	/// </summary>
+	/// <param name="pos">World position where the player respawned.</param>
 	private void OnPlayerRespawned(Vector2 pos)
 	{
 		_hud?.ShowToast("Unfinished moth restored!", new Color(0.75f, 0.52f, 1.0f, 1.0f), 1.8f);
@@ -237,6 +277,9 @@ public partial class LevelCampaignController : Node2D
 	// =========================================================================
 	// LEVEL 1: Slimes & Knights — "Act 01: Fantasy Woods"
 	// =========================================================================
+	/// <summary>
+	/// Builds campaign level 1 with slimes, knights, cache terminals, checkpoints, and story triggers.
+	/// </summary>
 	private void BuildLevel1()
 	{
 		ConfigurePlayerBounds(fallDeathY: 260.0f);
@@ -282,6 +325,9 @@ public partial class LevelCampaignController : Node2D
 	// =========================================================================
 	// LEVEL 2: Knights & Magnifiers — "Act 02: Corrupted Cliffs"
 	// =========================================================================
+	/// <summary>
+	/// Builds campaign level 2 with knights, magnifiers, diagnostic crystals, checkpoints, and story triggers.
+	/// </summary>
 	private void BuildLevel2()
 	{
 		ConfigurePlayerBounds(fallDeathY: 310.0f);
@@ -327,6 +373,9 @@ public partial class LevelCampaignController : Node2D
 	// =========================================================================
 	// LEVEL 3: Firewall + Glitched Knights & Slimes — "Act 03: Firewall Fortress"
 	// =========================================================================
+	/// <summary>
+	/// Builds campaign level 3 with glitched enemies, firewall encounters, cooling cores, and checkpoints.
+	/// </summary>
 	private void BuildLevel3()
 	{
 		ConfigurePlayerBounds(fallDeathY: 310.0f);
@@ -391,6 +440,9 @@ public partial class LevelCampaignController : Node2D
 	// LEVEL 4: Programmers & Mouse Cursors — "Act 04: Developer Clouds"
 	// (2-tier vertical climb: Lower Deck right -> Staircase up -> Sky Deck left!)
 	// =========================================================================
+	/// <summary>
+	/// Builds campaign level 4 with programmers, mouse cursors, bug shards, patch compilers, and checkpoints.
+	/// </summary>
 	private void BuildLevel4()
 	{
 		ConfigurePlayerBounds(fallDeathY: 260.0f);
@@ -445,6 +497,9 @@ public partial class LevelCampaignController : Node2D
 	// =========================================================================
 	// LEVEL 5: FINAL BOSS — "Act 05: Central System Core"
 	// =========================================================================
+	/// <summary>
+	/// Builds campaign level 5 featuring the ChatGBD final boss arena and flanking checkpoints.
+	/// </summary>
 	private void BuildLevel5()
 	{
 		ConfigurePlayerBounds(fallDeathY: 290.0f);
@@ -478,6 +533,9 @@ public partial class LevelCampaignController : Node2D
 		);
 	}
 
+	/// <summary>
+	/// Marks the final boss objective complete and finishes the level.
+	/// </summary>
 	private void OnFinalBossDefeated()
 	{
 		IncrementObjective("chatgbd_boss");
@@ -487,6 +545,10 @@ public partial class LevelCampaignController : Node2D
 	// =========================================================================
 	// SPAWN & OBJECTIVE HELPERS
 	// =========================================================================
+	/// <summary>
+	/// Sets the vertical fall-death threshold for the level and player health component.
+	/// </summary>
+	/// <param name="fallDeathY">World Y coordinate below which entities fall to their death.</param>
 	private void ConfigurePlayerBounds(float fallDeathY)
 	{
 		_levelFallDeathY = fallDeathY;
@@ -496,6 +558,12 @@ public partial class LevelCampaignController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Registers a new objective entry for the current level.
+	/// </summary>
+	/// <param name="key">Unique identifier for the objective.</param>
+	/// <param name="label">Display label shown on the HUD.</param>
+	/// <param name="target">Required completion count.</param>
 	private void AddObjective(string key, string label, int target)
 	{
 		_objectives.Add(new ObjectiveEntry
@@ -507,6 +575,10 @@ public partial class LevelCampaignController : Node2D
 		});
 	}
 
+	/// <summary>
+	/// Increments progress on an objective by key, shows status toasts, and checks portal unlock status.
+	/// </summary>
+	/// <param name="key">Identifier of the objective to advance.</param>
 	private void IncrementObjective(string key)
 	{
 		if (string.IsNullOrEmpty(key))
@@ -534,6 +606,10 @@ public partial class LevelCampaignController : Node2D
 		CheckPortalUnlock();
 	}
 
+	/// <summary>
+	/// Checks whether every registered objective in the level is complete.
+	/// </summary>
+	/// <returns>True if all objectives have reached their targets; otherwise false.</returns>
 	private bool AreAllObjectivesDone()
 	{
 		foreach (ObjectiveEntry o in _objectives)
@@ -546,6 +622,9 @@ public partial class LevelCampaignController : Node2D
 		return true;
 	}
 
+	/// <summary>
+	/// Unlocks the exit portal and notifies the player once all objectives are complete.
+	/// </summary>
 	private void CheckPortalUnlock()
 	{
 		if (_exitPortal == null || _exitPortal.IsUnlocked)
@@ -565,6 +644,15 @@ public partial class LevelCampaignController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Spawns a ground enemy snapped to the floor and optionally links its defeat to an objective.
+	/// </summary>
+	/// <param name="scene">Packed scene of the enemy to instantiate.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
+	/// <param name="objectiveKey">Optional objective key incremented when the enemy is defeated.</param>
+	/// <param name="configureBeforeAdd">Optional callback to configure the enemy before adding it to the scene tree.</param>
+	/// <returns>The spawned enemy instance, or null if spawning failed.</returns>
 	private EnemyBase SpawnGroundEnemy(PackedScene scene, float x, float hintY, string objectiveKey, System.Action<EnemyBase> configureBeforeAdd = null)
 	{
 		if (scene == null)
@@ -594,6 +682,14 @@ public partial class LevelCampaignController : Node2D
 		return enemy;
 	}
 
+	/// <summary>
+	/// Spawns an airborne enemy at the given coordinates and optionally links its defeat to an objective.
+	/// </summary>
+	/// <param name="scene">Packed scene of the enemy to instantiate.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="y">Vertical spawn coordinate.</param>
+	/// <param name="objectiveKey">Optional objective key incremented when the enemy is defeated.</param>
+	/// <returns>The spawned enemy instance, or null if spawning failed.</returns>
 	private EnemyBase SpawnAirEnemy(PackedScene scene, float x, float y, string objectiveKey)
 	{
 		if (scene == null)
@@ -627,6 +723,11 @@ public partial class LevelCampaignController : Node2D
 		return enemy;
 	}
 
+	/// <summary>
+	/// Spawns a healing checkpoint lamp snapped to the floor and connects its checkpoint trigger.
+	/// </summary>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
 	private void SpawnCheckpointLamp(float x, float hintY)
 	{
 		if (_lightSourceScene == null)
@@ -647,6 +748,10 @@ public partial class LevelCampaignController : Node2D
 		WireCheckpointLight(lamp);
 	}
 
+	/// <summary>
+	/// Connects a light area node so entering it saves the player's respawn point once.
+	/// </summary>
+	/// <param name="lightNode">Checkpoint light node to wire.</param>
 	private void WireCheckpointLight(Node lightNode)
 	{
 		if (lightNode is not Area2D area)
@@ -669,6 +774,19 @@ public partial class LevelCampaignController : Node2D
 		};
 	}
 
+	/// <summary>
+	/// Spawns and configures an interactive task node tied to an objective.
+	/// </summary>
+	/// <param name="mode">Interaction mode for the task node.</param>
+	/// <param name="taskKey">Objective key incremented on completion.</param>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Vertical coordinate or raycast hint when floor-snapping.</param>
+	/// <param name="snapToFloor">Whether to snap the task to the terrain floor.</param>
+	/// <param name="prompt">Prompt label displayed before completion.</param>
+	/// <param name="doneText">Feedback text shown upon completion.</param>
+	/// <param name="hp">Hit points for shootable targets.</param>
+	/// <param name="hackDuration">Hold duration in seconds for hackable terminals.</param>
+	/// <returns>The spawned task node, or null if no parent world exists.</returns>
 	private InteractiveTaskNode SpawnInteractiveTask(
 		InteractiveTaskNode.TaskMode mode,
 		string taskKey,
@@ -696,6 +814,13 @@ public partial class LevelCampaignController : Node2D
 		return task;
 	}
 
+	/// <summary>
+	/// Spawns a non-blocking story trigger zone that displays a radio dialogue line when entered.
+	/// </summary>
+	/// <param name="x">Horizontal world coordinate.</param>
+	/// <param name="y">Vertical world coordinate.</param>
+	/// <param name="speaker">Speaker name shown in the dialogue.</param>
+	/// <param name="message">Dialogue text displayed on trigger.</param>
 	private void SpawnStoryTrigger(float x, float y, string speaker, string message)
 	{
 		Node world = GetParent();
@@ -721,6 +846,11 @@ public partial class LevelCampaignController : Node2D
 		};
 	}
 
+	/// <summary>
+	/// Spawns the level exit portal snapped to the floor and binds level completion.
+	/// </summary>
+	/// <param name="x">Horizontal spawn coordinate.</param>
+	/// <param name="hintY">Approximate vertical coordinate used for floor raycasting.</param>
 	private void SpawnExitPortal(float x, float hintY)
 	{
 		Node world = GetParent();
@@ -737,6 +867,12 @@ public partial class LevelCampaignController : Node2D
 		CheckPortalUnlock();
 	}
 
+	/// <summary>
+	/// Raycasts downward near the hint height to find the solid floor surface Y coordinate.
+	/// </summary>
+	/// <param name="x">Horizontal world coordinate to test.</param>
+	/// <param name="hintY">Approximate vertical coordinate around which to cast.</param>
+	/// <returns>The detected floor Y coordinate, or the original hint height if no hit occurs.</returns>
 	private float SnapToFloorY(float x, float hintY)
 	{
 		PhysicsDirectSpaceState2D space = GetWorld2D()?.DirectSpaceState;
@@ -773,6 +909,9 @@ public partial class LevelCampaignController : Node2D
 		return hintY;
 	}
 
+	/// <summary>
+	/// Marks the current level cleared, disables controls, and displays the completion overlay.
+	/// </summary>
 	private void CompleteCurrentLevel()
 	{
 		if (_levelCleared)
@@ -784,11 +923,14 @@ public partial class LevelCampaignController : Node2D
 		SetPlayerControlsEnabled(false);
 
 		if (LevelNumber == 5)
-			PlayMusicTrack("res://assets/audio/StartScreen.mp3");
+			PlayMusicTrack("res://assets/audio/music/StartScreen.mp3");
 
 		ShowLevelCompleteOverlay();
 	}
 
+	/// <summary>
+	/// Records completion stats and shows the level-complete summary overlay on the HUD.
+	/// </summary>
 	private void ShowLevelCompleteOverlay()
 	{
 		var global = Global.Instance;
@@ -806,6 +948,9 @@ public partial class LevelCampaignController : Node2D
 		);
 	}
 
+	/// <summary>
+	/// Loads the next campaign level or wraps back to level 1 after the final level.
+	/// </summary>
 	private void OnNextLevelRequested()
 	{
 		if (LevelNumber >= 5)
@@ -818,11 +963,17 @@ public partial class LevelCampaignController : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Reloads the current campaign level.
+	/// </summary>
 	private void OnRestartLevelRequested()
 	{
 		Global.Instance?.LoadLevel(LevelNumber);
 	}
 
+	/// <summary>
+	/// Formats current objectives and compass guidance and updates the HUD tracker.
+	/// </summary>
 	private void RefreshObjectivesUi()
 	{
 		if (_hud == null)
@@ -846,6 +997,10 @@ public partial class LevelCampaignController : Node2D
 		_hud.UpdateTracker(Global.GetLevelDisplayName(LevelNumber), _elapsedSeconds, sb.ToString().TrimEnd(), compass, _deathCount);
 	}
 
+	/// <summary>
+	/// Computes a directional distance hint pointing toward the nearest active task or exit portal.
+	/// </summary>
+	/// <returns>A formatted compass string, or an empty string if no distant target exists.</returns>
 	private string BuildCompassHint()
 	{
 		if (_player == null)

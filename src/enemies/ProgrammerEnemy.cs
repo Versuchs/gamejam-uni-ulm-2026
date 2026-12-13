@@ -1,5 +1,8 @@
 using Godot;
 
+/// <summary>
+/// Ranged enemy that maintains distance and fires executable code-snippet projectiles at the player.
+/// </summary>
 [Tool]
 public partial class ProgrammerEnemy : EnemyBase
 {
@@ -61,6 +64,9 @@ public partial class ProgrammerEnemy : EnemyBase
 	private RayCast2D _floorRay;
 	private Label _rageLabel;
 
+	/// <summary>
+	/// Initializes the animated sprite, node references, projectile scene, and initial fire timer.
+	/// </summary>
 	protected override void OnEnemyReady()
 	{
 		SetupAnimatedProgrammerSprite();
@@ -74,11 +80,14 @@ public partial class ProgrammerEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Loads the programmer sprite sheets and configures its animated sprite node.
+	/// </summary>
 	private void SetupAnimatedProgrammerSprite()
 	{
-		Texture2D idleTex = GD.Load<Texture2D>("res://assets/enemies/programmer_idle.png");
-		Texture2D walkTex = GD.Load<Texture2D>("res://assets/enemies/programmer_walk.png");
-		Texture2D attackTex = GD.Load<Texture2D>("res://assets/enemies/programmer_attack.png");
+		Texture2D idleTex = GD.Load<Texture2D>("res://assets/enemies/programmer/programmer_idle.png");
+		Texture2D walkTex = GD.Load<Texture2D>("res://assets/enemies/programmer/programmer_walk.png");
+		Texture2D attackTex = GD.Load<Texture2D>("res://assets/enemies/programmer/programmer_attack.png");
 		if (idleTex == null || walkTex == null)
 		{
 			return;
@@ -119,6 +128,16 @@ public partial class ProgrammerEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Slices a horizontal sprite sheet into frames and adds them to a SpriteFrames resource.
+	/// </summary>
+	/// <param name="frames">The target SpriteFrames container.</param>
+	/// <param name="name">The animation name to register.</param>
+	/// <param name="sheet">The source sprite sheet texture.</param>
+	/// <param name="frameW">Width of each animation frame in pixels.</param>
+	/// <param name="frameH">Height of each animation frame in pixels.</param>
+	/// <param name="fps">Playback speed in frames per second.</param>
+	/// <param name="loop">Whether the animation loops continuously.</param>
 	private static void AddStripAnim(SpriteFrames frames, string name, Texture2D sheet, int frameW, int frameH, double fps, bool loop)
 	{
 		frames.AddAnimation(name);
@@ -136,11 +155,19 @@ public partial class ProgrammerEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Returns the base tint color for the programmer, shifting red when enraged.
+	/// </summary>
+	/// <returns>The default sprite modulation color.</returns>
 	protected override Color GetDefaultModulate()
 	{
 		return IsEnraged ? new Color(1.28f, 0.78f, 0.82f, 1.0f) : Colors.White;
 	}
 
+	/// <summary>
+	/// Updates movement spacing, laptop attack sequences, and enraged triple-volley charging.
+	/// </summary>
+	/// <param name="dt">Elapsed physics frame time in seconds.</param>
 	protected override void OnEnemyPhysicsProcess(float dt)
 	{
 		_animTime += dt;
@@ -289,6 +316,9 @@ public partial class ProgrammerEnemy : EnemyBase
 		UpdateVisualState();
 	}
 
+	/// <summary>
+	/// Synchronizes the rage label, animation frames, sprite facing, and charge flash visuals.
+	/// </summary>
 	private void UpdateVisualState()
 	{
 		if (_rageLabel != null)
@@ -394,6 +424,11 @@ public partial class ProgrammerEnemy : EnemyBase
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Selects an appropriate code snippet and fires a single projectile toward the player.
+	/// </summary>
+	/// <param name="toPlayer">Vector from the programmer to the player.</param>
+	/// <param name="distToPlayer">Distance to the player in pixels.</param>
 	private void FireSingleCodeSnippet(Vector2 toPlayer, float distToPlayer)
 	{
 		if (CodeProjectileScene == null || DangerousSnippets == null || DangerousSnippets.Length == 0)
@@ -422,6 +457,10 @@ public partial class ProgrammerEnemy : EnemyBase
 		Sfx.ProgrammerAttack.Play(this);
 	}
 
+	/// <summary>
+	/// Fires a three-way spread of code projectiles containing two dangerous and one harmless snippet.
+	/// </summary>
+	/// <param name="centerDir">The central aim direction vector.</param>
 	private void FireRageTripleVolley(Vector2 centerDir)
 	{
 		if (CodeProjectileScene == null || DangerousSnippets == null || DangerousSnippets.Length == 0)
@@ -455,6 +494,13 @@ public partial class ProgrammerEnemy : EnemyBase
 		}
 	}
 
+	/// <summary>
+	/// Instantiates and launches a single code projectile from the given muzzle position.
+	/// </summary>
+	/// <param name="snippet">The code text carried by the projectile.</param>
+	/// <param name="direction">The normalized firing direction.</param>
+	/// <param name="muzzlePos">World spawn position of the projectile.</param>
+	/// <param name="speed">Base movement speed for the projectile.</param>
 	private void SpawnCodeProjectile(string snippet, Vector2 direction, Vector2 muzzlePos, float speed)
 	{
 		Node worldParent = GetParent() ?? GetTree().Root;
@@ -469,6 +515,9 @@ public partial class ProgrammerEnemy : EnemyBase
 		proj.GlobalPosition = muzzlePos;
 	}
 
+	/// <summary>
+	/// Draws the charging ring, glowing orb, and three-lane telegraph rays while charging a rage volley.
+	/// </summary>
 	public override void _Draw()
 	{
 		if (Engine.IsEditorHint() || !_isCharging)

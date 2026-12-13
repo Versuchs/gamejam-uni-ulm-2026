@@ -9,6 +9,9 @@ using Godot;
 /// </summary>
 public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 {
+	/// <summary>
+	/// Defines how the player interacts with an objective task node.
+	/// </summary>
 	public enum TaskMode
 	{
 		InteractTerminal = 0,
@@ -16,6 +19,11 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		CollectOrb = 2
 	}
 
+	/// <summary>
+	/// Emitted when this task node is completed by the player.
+	/// </summary>
+	/// <param name="node">The task node instance that completed.</param>
+	/// <param name="taskKey">The unique objective key assigned to this node.</param>
 	[Signal]
 	public delegate void TaskCompletedEventHandler(InteractiveTaskNode node, string taskKey);
 
@@ -48,6 +56,16 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 	private bool _playerNearby;
 	private bool _keepAliveAfterComplete;
 
+	/// <summary>
+	/// Configures the task interaction mode, labels, durability, and completion lifecycle.
+	/// </summary>
+	/// <param name="mode">Interaction mode for this task node.</param>
+	/// <param name="taskKey">Unique key identifying this objective.</param>
+	/// <param name="promptText">Prompt label shown before completion.</param>
+	/// <param name="completedText">Label shown after completion.</param>
+	/// <param name="hp">Hit points required to destroy a shoot target.</param>
+	/// <param name="hackDuration">Duration threshold influencing terminal sequence length.</param>
+	/// <param name="keepAliveAfterComplete">Whether to keep the node visible instead of freeing it on completion.</param>
 	public void Configure(
 		TaskMode mode,
 		string taskKey,
@@ -90,6 +108,9 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Sets up collision layers, hit shape, and the floating prompt label.
+	/// </summary>
 	public override void _Ready()
 	{
 		AddToGroup("interactive_task");
@@ -131,11 +152,20 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		AddChild(_promptLabel);
 	}
 
+	/// <summary>
+	/// Applies projectile damage to a shoot-target task node using a default hit direction.
+	/// </summary>
+	/// <param name="amount">Damage amount to apply.</param>
 	public void TakeDamage(int amount)
 	{
 		TakeDamage(amount, Vector2.Up);
 	}
 
+	/// <summary>
+	/// Applies directional damage to a shoot-target task node and completes it when HP reaches zero.
+	/// </summary>
+	/// <param name="amount">Damage amount to apply.</param>
+	/// <param name="hitDirection">Direction vector of the incoming hit.</param>
 	public void TakeDamage(int amount, Vector2 hitDirection)
 	{
 		if (IsCompleted || Mode != TaskMode.ShootTarget || amount <= 0)
@@ -159,6 +189,10 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Updates timers, player proximity checks, mode-specific interactions, and redraws.
+	/// </summary>
+	/// <param name="delta">Elapsed physics frame time in seconds.</param>
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
@@ -212,6 +246,10 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		QueueRedraw();
 	}
 
+	/// <summary>
+	/// Handles terminal prompt state and launches the hacking minigame when activated.
+	/// </summary>
+	/// <param name="dt">Elapsed physics delta time in seconds.</param>
 	private void UpdateTerminal(float dt)
 	{
 		if (_reopenCooldown > 0.0f)
@@ -260,6 +298,9 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Spawns and wires the terminal hacking minigame overlay for this node.
+	/// </summary>
 	private void LaunchHackMinigame()
 	{
 		_minigameOpen = true;
@@ -280,6 +321,12 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		GetTree().Root.AddChild(minigame);
 	}
 
+	/// <summary>
+	/// Animates floating orb bobbing, magnetizes it toward a nearby player, and collects it on contact.
+	/// </summary>
+	/// <param name="dt">Elapsed physics delta time in seconds.</param>
+	/// <param name="player">Active player node reference.</param>
+	/// <param name="dist">Current distance from the orb to the player.</param>
 	private void UpdateCollectOrb(float dt, Node2D player, float dist)
 	{
 		if (dist < 44.0f)
@@ -303,6 +350,9 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Marks the task complete, spawns a burst effect, emits the completion signal, and optionally frees the node.
+	/// </summary>
 	private void CompleteTask()
 	{
 		if (IsCompleted)
@@ -332,6 +382,11 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Spawns a tinted hit-effect burst above the task node.
+	/// </summary>
+	/// <param name="tint">Color modulation applied to the effect.</param>
+	/// <param name="scale">Scale factor passed to the burst effect.</param>
 	private void SpawnBurst(Color tint, float scale)
 	{
 		if (_hitEffectScene == null)
@@ -352,6 +407,10 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		fx.GlobalPosition = GlobalPosition + new Vector2(0.0f, -10.0f);
 	}
 
+	/// <summary>
+	/// Finds the active living player node in the scene tree.
+	/// </summary>
+	/// <returns>The active player node, or null if missing or dead.</returns>
 	private Node2D GetActivePlayer()
 	{
 		Node2D player = GetTree()?.GetFirstNodeInGroup("player") as Node2D;
@@ -363,6 +422,9 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		return (health != null && health.IsDead) ? null : player;
 	}
 
+	/// <summary>
+	/// Renders the pixel-art visual representation matching the current task mode.
+	/// </summary>
 	public override void _Draw()
 	{
 		switch (Mode)
@@ -379,6 +441,9 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		}
 	}
 
+	/// <summary>
+	/// Draws the pixel-art interactive terminal monitor and animated screen bars.
+	/// </summary>
 	private void DrawTerminal()
 	{
 		float pulse = 0.5f + 0.5f * Mathf.Sin(_time * 6.0f);
@@ -397,6 +462,9 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		DrawRect(new Rect2(4.0f, -8.0f, 2.0f, 2.0f), screenCol, true);
 	}
 
+	/// <summary>
+	/// Draws the bobbing pixel-art shoot-target diamond crystal.
+	/// </summary>
 	private void DrawCrystal()
 	{
 		float bob = Mathf.Floor(Mathf.Sin(_time * 4.5f) * 2.0f);
@@ -418,6 +486,9 @@ public partial class InteractiveTaskNode : StaticBody2D, IDamageable
 		DrawRect(new Rect2(c.X - 2.0f, c.Y - 2.0f, 2.0f, 2.0f), Colors.White, true);
 	}
 
+	/// <summary>
+	/// Draws the pulsing pixel-art collectible bug-shard orb.
+	/// </summary>
 	private void DrawShardOrb()
 	{
 		float pulse = 0.85f + 0.18f * Mathf.Sin(_time * 7.5f);
