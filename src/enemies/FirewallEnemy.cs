@@ -538,6 +538,7 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 
 	private void QueueFlameWallSalvo(float dirX)
 	{
+		Sfx.FireAttack.Play(this);
 		_salvoIndex++;
 		int count = IsOverheated ? Mathf.Max(4, WallsPerWave + 1) : WallsPerWave;
 		float speed = IsOverheated ? WaveSpeed * 1.18f : WaveSpeed;
@@ -560,6 +561,7 @@ public partial class FirewallEnemy : EnemyBase, IPositionalDamageable
 
 	private void QueueFireRain(Node2D player)
 	{
+		Sfx.FireAttack.Play(this, pitch: 0.85f);
 		int count = IsOverheated ? MeteorsPerRain + 3 : MeteorsPerRain;
 		float interval = IsOverheated ? MeteorSpawnInterval * 0.82f : MeteorSpawnInterval;
 		float centerX = player.GlobalPosition.X;

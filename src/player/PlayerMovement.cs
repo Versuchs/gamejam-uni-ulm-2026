@@ -37,7 +37,17 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 	{
 		_gravity = ProjectSettings.GetSetting("physics/2d/default_gravity").AsSingle();
 		_sprite = GetNode<AnimatedSprite2D>("Animation");
+		_sprite.FrameChanged += OnAnimationFrameChanged;
 		_health = GetNodeOrNull<PlayerHealth>("PlayerHealth");
+	}
+
+	private void OnAnimationFrameChanged()
+	{
+		if (InputEnabled && IsOnFloor() && _knockbackLockTimer <= 0.0f && Mathf.Abs(Velocity.X) > 5.0f
+			&& _sprite.Animation == "walk" && _sprite.Frame is 1 or 4)
+		{
+			Sfx.Walk.Play(this);
+		}
 	}
 
 	public void TakeDamage(int amount)
@@ -126,6 +136,7 @@ public partial class PlayerMovement : CharacterBody2D, IDamageable
 			velocity.Y = JumpSpeed;
 			_coyoteTimer = 0.0f;
 			_jumpBufferTimer = 0.0f;
+			Sfx.Jump.Play(this);
 
 			if (_sprite != null)
 			{

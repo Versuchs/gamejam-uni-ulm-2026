@@ -108,6 +108,7 @@ public partial class HardLevelController : Node2D
 		_musicPlayer = new AudioStreamPlayer
 		{
 			Name = "HardLevelMusicPlayer",
+			Bus = AudioSettings.Music,
 			ProcessMode = ProcessModeEnum.Always,
 			VolumeDb = -10.0f
 		};

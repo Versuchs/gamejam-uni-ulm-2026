@@ -251,6 +251,7 @@ public partial class PlayerHealth : Node2D, IDamageable
 			return;
 		}
 
+		Sfx.PlayerHit.Play(this);
 		ApplyKnockback(knockbackDir);
 		StartInvincibility(InvincibilityDuration, triggerGlitch: true);
 	}
@@ -268,6 +269,7 @@ public partial class PlayerHealth : Node2D, IDamageable
 
 		if (restored > 0)
 		{
+			Sfx.Heal.Play(this);
 			_healFlashRemaining = 0.28f;
 			EmitSignal(SignalName.HealthChanged, CurrentHearts, MaxHearts);
 			EmitSignal(SignalName.Healed, restored, CurrentHearts, MaxHearts);
@@ -657,6 +659,7 @@ public partial class PlayerHealth : Node2D, IDamageable
 	private void StartDeathSequence(Vector2 knockbackDir)
 	{
 		IsDead = true;
+		Sfx.Death.Play(this);
 		_deathElapsed = 0.0f;
 		_deathBurstTriggered = false;
 		_invincibilityRemaining = 0.0f;

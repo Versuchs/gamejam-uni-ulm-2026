@@ -399,6 +399,7 @@ public partial class KnightEnemy : EnemyBase
 				if (_stateTimer <= 0.0f)
 				{
 					_state = KnightState.Slash;
+					Sfx.AttackEnemy.Play(this, pitch: _isHeavySlash ? 0.7f : 0.85f);
 					_stateTimer = _isHeavySlash ? SlashDuration * 1.25f : SlashDuration;
 					_hitPlayerThisSlash = false;
 					vel.X = _facing * (_isHeavySlash ? 145.0f : 95.0f);

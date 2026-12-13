@@ -419,6 +419,7 @@ public partial class ProgrammerEnemy : EnemyBase
 		Vector2 muzzlePos = GlobalPosition + new Vector2(_facing * 12.0f, -14.0f);
 		Vector2 aimDir = ((GlobalPosition + toPlayer + new Vector2(0.0f, -4.0f)) - muzzlePos).Normalized();
 		SpawnCodeProjectile(snippet, aimDir, muzzlePos, ProjectileSpeed);
+		Sfx.ProgrammerAttack.Play(this);
 	}
 
 	private void FireRageTripleVolley(Vector2 centerDir)
@@ -435,6 +436,7 @@ public partial class ProgrammerEnemy : EnemyBase
 
 		// Exactly ONE of the 3 simultaneous attacks is harmless/oops-heal, the other TWO are dangerous!
 		int harmlessLane = (int)(GD.Randi() % 3);
+		Sfx.ProgrammerAttack.Play(this, pitch: 0.9f);
 
 		for (int i = 0; i < 3; i++)
 		{

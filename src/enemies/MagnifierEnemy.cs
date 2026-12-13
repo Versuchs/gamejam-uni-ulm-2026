@@ -46,6 +46,7 @@ public partial class MagnifierEnemy : EnemyBase
 	private bool IsChaosMode => HpRatio <= 0.35f;
 
 	private MagnifierState _state = MagnifierState.Scan;
+	private AudioStreamPlayer2D _chargeSound;
 	private AttackPattern _pattern = AttackPattern.SingleAimed;
 	private AttackPattern _lastPattern = AttackPattern.SingleAimed;
 
@@ -92,6 +93,7 @@ public partial class MagnifierEnemy : EnemyBase
 
 	protected override void OnEnemyReady()
 	{
+		Defeated += () => _chargeSound?.Stop();
 		if (!_hasHomePos)
 		{
 			_homePos = GlobalPosition;
@@ -264,6 +266,8 @@ public partial class MagnifierEnemy : EnemyBase
 				if (_stateTimer <= 0.0f)
 				{
 					_state = MagnifierState.Fire;
+					_chargeSound?.Stop();
+					Sfx.BeamShot.Play(this);
 					_hitPlayerThisFire = false;
 					_stateDuration = _pattern switch
 					{
@@ -355,9 +359,7 @@ public partial class MagnifierEnemy : EnemyBase
 						// Follow-up aimed beam or shotgun fan
 						_aimDir = (player.GlobalPosition - lensPos).Normalized();
 						_baseAngle = _aimDir.Angle();
-						_state = MagnifierState.Charge;
-						_stateDuration = BaseChargeDuration * 0.82f;
-						_stateTimer = _stateDuration;
+						BeginCharge(BaseChargeDuration * 0.82f);
 					}
 				}
 				break;
@@ -508,8 +510,15 @@ public partial class MagnifierEnemy : EnemyBase
 		}
 
 		RebuildBeamDirections();
+		BeginCharge(_stateDuration);
+	}
+
+	private void BeginCharge(float duration)
+	{
 		_state = MagnifierState.Charge;
-		_stateTimer = _stateDuration;
+		_stateDuration = duration;
+		_stateTimer = duration;
+		_chargeSound = Sfx.BeamCharge.Play(this);
 	}
 
 	private void EnterBetweenBurst(Node2D player, Vector2 lensPos)

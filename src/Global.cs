@@ -139,6 +139,8 @@ public partial class Global : Node
     public override void _Ready()
     {
         Instance = this;
+        AudioSettings.Load();
+        Sfx.ConnectMenuButtons(this);
         LoadGame();
     }
 
