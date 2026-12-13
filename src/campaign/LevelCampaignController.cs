@@ -72,6 +72,7 @@ public partial class LevelCampaignController : Node2D
 		_musicPlayer = new AudioStreamPlayer
 		{
 			Name = "LevelMusicPlayer",
+			Bus = AudioSettings.Music,
 			ProcessMode = ProcessModeEnum.Always,
 			VolumeDb = -10.0f
 		};

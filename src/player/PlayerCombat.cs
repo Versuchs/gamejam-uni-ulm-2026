@@ -132,6 +132,7 @@ public partial class PlayerCombat : Node2D
 			: Mathf.Max(0.01f, MeleeCooldown);
 
 		TriggerCharacterFeedback(normalizedDir);
+		Sfx.AttackEnemy.Play(this, pitch: CurrentAttackMode == AttackMode.Ranged ? 1.2f : 1.0f);
 		EmitSignal(SignalName.AttackPerformed, normalizedDir, (int)CurrentAttackMode);
 		return true;
 	}

@@ -147,6 +147,7 @@ public partial class SlimeEnemy : EnemyBase
 
 						vel.X = _chaseDir * horizSpeed;
 						vel.Y = vertSpeed;
+						Sfx.SlimeJump.Play(this);
 					}
 				}
 				else

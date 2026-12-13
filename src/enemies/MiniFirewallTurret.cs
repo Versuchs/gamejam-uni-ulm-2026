@@ -287,6 +287,7 @@ public partial class MiniFirewallTurret : CharacterBody2D, IDamageable
 		bolt.Initialize(ShootDirection, BoltSpeed, BoltDamage, BoltMaxRange);
 		worldParent.AddChild(bolt);
 		bolt.GlobalPosition = GlobalPosition + new Vector2(ShootDirection * 8.0f, -9.0f);
+		Sfx.FireAttack.Play(this, pitch: 1.3f, gainDb: -6);
 	}
 
 	private void UpdateHpBar()
